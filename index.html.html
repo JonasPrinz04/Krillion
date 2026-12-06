@@ -1,0 +1,3429 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kugelfisch-Party — Online & Lokal Partyspiel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ocean-deep: #041c2c;
+      --ocean-mid: #083344;
+      --coral-pop: #fb7185;
+      --amber-glow: #fbbf24;
+      --mint-safe: #34d399;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 15%, #0e7490 0%, #083344 45%, #041c2c 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Inter', sans-serif;
+    }
+
+    /* Unterwasser-Blasen Animation im Hintergrund */
+    @keyframes floatBubble {
+      0% {
+        transform: translateY(105vh) scale(0.6);
+        opacity: 0;
+      }
+      15% {
+        opacity: 0.35;
+      }
+      85% {
+        opacity: 0.25;
+      }
+      100% {
+        transform: translateY(-15vh) scale(1.15);
+        opacity: 0;
+      }
+    }
+
+    .bubble {
+      position: fixed;
+      bottom: -60px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.45), rgba(125, 211, 252, 0.08));
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      pointer-events: none;
+      z-index: 0;
+      animation: floatBubble linear infinite;
+    }
+
+    /* Kugelfisch-Animationen */
+    @keyframes pufferIdle {
+      0%, 100% {
+        transform: scale(var(--puffer-scale, 1)) translateY(0px) rotate(-2deg);
+      }
+      50% {
+        transform: scale(var(--puffer-scale, 1)) translateY(-6px) rotate(2deg);
+      }
+    }
+
+    @keyframes pufferTensionLow {
+      0%, 100% { transform: scale(var(--puffer-scale, 1)) rotate(-2.5deg); }
+      50% { transform: scale(calc(var(--puffer-scale, 1) * 1.03)) rotate(2.5deg); }
+    }
+
+    @keyframes pufferTensionHigh {
+      0% { transform: scale(var(--puffer-scale, 1)) translate(-2px, 1px) rotate(-4deg); }
+      25% { transform: scale(calc(var(--puffer-scale, 1) * 1.05)) translate(2px, -2px) rotate(4deg); }
+      50% { transform: scale(var(--puffer-scale, 1)) translate(-2px, -1px) rotate(-3deg); }
+      75% { transform: scale(calc(var(--puffer-scale, 1) * 1.05)) translate(2px, 2px) rotate(3deg); }
+      100% { transform: scale(var(--puffer-scale, 1)) translate(-2px, 1px) rotate(-4deg); }
+    }
+
+    @keyframes popBurst {
+      0% { transform: scale(1.35); opacity: 1; }
+      45% { transform: scale(1.75); opacity: 1; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    .puffer-idle {
+      animation: pufferIdle 2.6s ease-in-out infinite;
+    }
+
+    .puffer-low {
+      animation: pufferTensionLow 0.52s ease-in-out infinite;
+    }
+
+    .puffer-high {
+      animation: pufferTensionHigh 0.13s linear infinite;
+    }
+
+    .puffer-pop {
+      animation: popBurst 0.48s ease-out forwards;
+    }
+
+    /* Konfetti / Partikel */
+    @keyframes particleFly {
+      0% {
+        transform: translate(0, 0) scale(1) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(var(--tx), var(--ty)) scale(0.2) rotate(var(--rot));
+        opacity: 0;
+      }
+    }
+
+    .particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 60;
+      animation: particleFly 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Glas-Karten */
+    .glass-card {
+      background: rgba(8, 51, 68, 0.74);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(186, 230, 253, 0.2);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+    }
+
+    .glass-soft {
+      background: rgba(15, 23, 42, 0.52);
+      border: 1px solid rgba(186, 230, 253, 0.15);
+    }
+  </style>
+</head>
+<body class="selection:bg-amber-400 selection:text-slate-950">
+  <!-- Dekorative Unterwasser-Blasen -->
+  <div id="bubbles-container" aria-hidden="true"></div>
+  <!-- Partikel-Layer für Pop / Konfetti / Extra-Herz -->
+  <div id="particles-container" aria-hidden="true"></div>
+
+  <div class="relative z-10 min-h-screen flex flex-col max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <!-- Kopfzeile -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <button
+        id="home-btn"
+        type="button"
+        class="flex items-center gap-3 text-left group focus:outline-none cursor-pointer"
+        title="Zurück zur Lobby"
+      >
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/25 group-hover:scale-105 transition-transform">
+          <span class="text-2xl leading-none">🐡</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">Kugelfisch-Party</span>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-300/30">ONLINE & LOKAL</span>
+          </div>
+          <p class="text-xs text-cyan-200/75">Echtzeit-Partyspiel mit Freunden — schnell tippen, nicht platzen!</p>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <span id="online-status-pill" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold glass-soft text-cyan-200">
+          <span id="online-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="online-status-text">Verbinde...</span>
+        </span>
+        <button
+          id="rules-toggle-btn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium glass-soft hover:bg-white/10 text-cyan-100 transition cursor-pointer"
+        >
+          Regeln
+        </button>
+        <button
+          id="sound-toggle-btn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium glass-soft hover:bg-white/10 text-amber-200 transition flex items-center gap-1.5 cursor-pointer"
+          aria-label="Ton ein oder aus"
+        >
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label" class="hidden sm:inline">Ton an</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Regel-Modal / Infobox -->
+    <div id="rules-modal" class="hidden mb-5 glass-card rounded-2xl p-4 sm:p-5 border border-amber-300/30">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 class="font-display text-lg font-bold text-amber-300 mb-2">So funktioniert Kugelfisch-Party</h2>
+          <ul class="space-y-1.5 text-sm text-cyan-50/90 list-disc pl-5">
+            <li><strong>Online mit Freunden:</strong> Erstelle einen Raum und teile den Raumcode (z. B. <code class="px-1.5 py-0.5 rounded bg-slate-900/80 text-amber-300">KUGEL-4829</code>) oder Einladungslink. Alle sehen denselben Kugelfisch in Echtzeit!</li>
+            <li><strong>Gleiche Kategorie für alle:</strong> Wer an der Reihe ist, tippt ein passendes deutsches Wort zur Kategorie ein und reicht es per <kbd class="px-1.5 py-0.5 rounded bg-slate-900/80 border border-white/20 text-xs">Enter</kbd> ein.</li>
+            <li><strong>Keine Wiederholungen:</strong> Bereits genannte Wörter in der laufenden Runde werden blockiert – denke schnell weiter!</li>
+            <li><strong>Seltenheits-Leiste & Extra-Herz:</strong> Seltenere Begriffe (<span class="text-emerald-300 font-medium">Clever</span>, <span class="text-sky-300 font-medium">Selten</span>, <span class="text-fuchsia-300 font-medium">Tiefsee-Fund</span>) füllen deine Leiste schneller. Bei 100 % erhältst du <strong>+1 Extra-Herz</strong> (bis max. 4 Herzen) und Bonuspunkte!</li>
+            <li><strong>POP!</strong> Läuft die zufällige Zündschnur ab, platzt der Kugelfisch beim aktiven Spieler und kostet 1 Herz. Wer 0 Herzen hat, wird Zuschauer. Der letzte Überlebende gewinnt!</li>
+          </ul>
+        </div>
+        <button id="close-rules-btn" type="button" class="p-2 rounded-xl hover:bg-white/10 text-cyan-200 cursor-pointer" aria-label="Regeln schließen">✕</button>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ANSICHT 1: HAUPTMENÜ / LOBBY-AUSWAHL                                -->
+    <!-- =================================================================== -->
+    <main id="lobby-screen" class="flex-1 flex flex-col justify-center">
+      <div class="glass-card rounded-3xl p-5 sm:p-8 space-y-6">
+        <div class="text-center max-w-2xl mx-auto space-y-2">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-200 text-xs font-semibold">
+            <span>🐡</span> Echtzeit-Multiplayer & Lokal auf Deutsch
+          </div>
+          <h1 class="font-display text-3xl sm:text-5xl font-bold text-white tracking-tight">
+            Reiche den <span class="text-amber-300">Kugelfisch</span> weiter!
+          </h1>
+          <p class="text-sm sm:text-base text-cyan-100/80">
+            Spiele online per Raumcode mit Freunden oder lokal auf einem Gerät. Finde seltene Antworten für Extra-Herzen, bevor die Lunte abbrennt!
+          </p>
+        </div>
+
+        <!-- Hauptmodus-Tabs -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl mx-auto w-full">
+          <button
+            id="mode-online-btn"
+            type="button"
+            class="p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center gap-3.5 bg-cyan-400/15 border-amber-300 shadow-lg shadow-amber-400/10"
+          >
+            <span class="text-3xl">🌐</span>
+            <div>
+              <div class="font-display text-lg font-bold text-white">Online mit Freunden</div>
+              <div class="text-xs text-cyan-100/75">Raumcode erstellen & beitreten</div>
+            </div>
+          </button>
+
+          <button
+            id="mode-pass-btn"
+            type="button"
+            class="p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center gap-3.5 glass-soft border-white/10 hover:border-cyan-300/40"
+          >
+            <span class="text-3xl">📱</span>
+            <div>
+              <div class="font-display text-lg font-bold text-white">Lokal (1 Gerät)</div>
+              <div class="text-xs text-cyan-100/75">2 bis 8 Spieler am selben Gerät</div>
+            </div>
+          </button>
+
+          <button
+            id="mode-solo-btn"
+            type="button"
+            class="p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center gap-3.5 glass-soft border-white/10 hover:border-cyan-300/40"
+          >
+            <span class="text-3xl">🤖</span>
+            <div>
+              <div class="font-display text-lg font-bold text-white">Solo gegen KI</div>
+              <div class="text-xs text-cyan-100/75">Sofort gegen Meeres-Bots</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- BEREICH A: ONLINE MULTIPLAYER SETUP -->
+        <div id="online-setup" class="space-y-5 max-w-2xl mx-auto w-full">
+          <!-- Spielername & Avatar -->
+          <div class="glass-soft rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="online-name-input" class="text-xs font-semibold uppercase tracking-wider text-cyan-200/85">
+                Dein Spielername & Meeres-Avatar
+              </label>
+              <span class="text-[11px] text-cyan-200/60">Gast-Session automatisch aktiv</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input
+                id="online-name-input"
+                type="text"
+                maxlength="16"
+                placeholder="Dein Name..."
+                class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950/65 border border-cyan-300/25 text-white focus:outline-none focus:border-amber-300 font-medium"
+              />
+              <div id="avatar-picker" class="flex items-center gap-1.5 overflow-x-auto py-0.5"></div>
+            </div>
+          </div>
+
+          <!-- Raum erstellen vs. Raum beitreten -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Raum erstellen -->
+            <div class="glass-soft rounded-2xl p-4 flex flex-col justify-between gap-3 border border-amber-300/25">
+              <div class="space-y-1">
+                <div class="font-display text-lg font-bold text-amber-300 flex items-center gap-2">
+                  <span>✨</span> Neuen Raum erstellen
+                </div>
+                <p class="text-xs text-cyan-100/75">
+                  Du bist der Host, erhältst einen Raumcode und kannst Herzen, Tempo & KI-Bots festlegen.
+                </p>
+              </div>
+              <button
+                id="create-room-btn"
+                type="button"
+                class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 text-slate-950 font-display text-base font-bold shadow-lg shadow-amber-500/20 hover:brightness-105 active:scale-[0.99] transition cursor-pointer"
+              >
+                🐡 Raum erstellen
+              </button>
+            </div>
+
+            <!-- Raum beitreten -->
+            <div class="glass-soft rounded-2xl p-4 flex flex-col justify-between gap-3 border border-cyan-300/25">
+              <div class="space-y-1">
+                <div class="font-display text-lg font-bold text-cyan-200 flex items-center gap-2">
+                  <span>🔑</span> Raum beitreten
+                </div>
+                <p class="text-xs text-cyan-100/75">
+                  Gib den Raumcode eines Freundes ein (z. B. <span class="text-white font-semibold">KUGEL-4829</span>).
+                </p>
+              </div>
+              <form id="join-room-form" class="flex gap-2">
+                <input
+                  id="join-code-input"
+                  type="text"
+                  maxlength="12"
+                  placeholder="KUGEL-1234"
+                  class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-950/70 border border-cyan-300/30 text-white uppercase tracking-wider font-bold text-sm focus:outline-none focus:border-amber-300"
+                />
+                <button
+                  id="join-room-btn"
+                  type="submit"
+                  class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-display font-bold text-sm shadow-lg hover:brightness-105 transition cursor-pointer shrink-0"
+                >
+                  Beitreten
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div id="online-lobby-error" class="hidden px-4 py-2.5 rounded-xl bg-rose-950/70 border border-rose-400/40 text-rose-200 text-xs font-medium text-center"></div>
+        </div>
+
+        <!-- BEREICH B: LOKAL PASS-THE-DEVICE SETUP -->
+        <div id="pass-setup" class="hidden space-y-4 max-w-2xl mx-auto w-full">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-sm font-semibold text-cyan-100">Spieleranzahl & Namen</label>
+            <div class="flex items-center gap-2">
+              <button id="remove-player-btn" type="button" class="w-9 h-9 rounded-xl glass-soft hover:bg-white/15 font-bold text-lg flex items-center justify-center cursor-pointer" title="Spieler entfernen">−</button>
+              <span id="player-count-badge" class="px-3 py-1 rounded-xl bg-white/10 text-sm font-bold text-amber-300">3 Spieler</span>
+              <button id="add-player-btn" type="button" class="w-9 h-9 rounded-xl glass-soft hover:bg-white/15 font-bold text-lg flex items-center justify-center cursor-pointer" title="Spieler hinzufügen">+</button>
+            </div>
+          </div>
+          <div id="player-inputs-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- BEREICH C: LOKAL SOLO GEGEN KI SETUP -->
+        <div id="solo-setup" class="hidden space-y-4 max-w-2xl mx-auto w-full">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="solo-name-input" class="block text-xs font-semibold uppercase tracking-wider text-cyan-200/80 mb-1.5">Dein Name</label>
+              <input
+                id="solo-name-input"
+                type="text"
+                maxlength="16"
+                value="Taucher/in"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/60 border border-cyan-300/25 text-white focus:outline-none focus:border-amber-300"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-cyan-200/80 mb-1.5">KI-Tempo / Schwierigkeit</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-diff="chill" class="ai-diff-btn py-2 px-2 rounded-xl text-xs font-semibold border glass-soft border-white/15 hover:border-cyan-300/40 cursor-pointer">Gemütlich</button>
+                <button type="button" data-diff="normal" class="ai-diff-btn py-2 px-2 rounded-xl text-xs font-semibold border bg-amber-400/20 border-amber-300 text-amber-200 cursor-pointer">Standard</button>
+                <button type="button" data-diff="turbo" class="ai-diff-btn py-2 px-2 rounded-xl text-xs font-semibold border glass-soft border-white/15 hover:border-cyan-300/40 cursor-pointer">Turbo-Riff</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-cyan-200/80 mb-1.5">Anzahl KI-Gegner</label>
+            <div class="flex gap-2">
+              <button type="button" data-aicount="2" class="ai-count-btn flex-1 py-2 rounded-xl text-sm font-semibold border glass-soft border-white/15 cursor-pointer">2 Gegner</button>
+              <button type="button" data-aicount="3" class="ai-count-btn flex-1 py-2 rounded-xl text-sm font-semibold border bg-amber-400/20 border-amber-300 text-amber-200 cursor-pointer">3 Gegner</button>
+              <button type="button" data-aicount="4" class="ai-count-btn flex-1 py-2 rounded-xl text-sm font-semibold border glass-soft border-white/15 cursor-pointer">4 Gegner</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Start-Optionen nur für lokale Modi -->
+        <div id="local-footer-controls" class="hidden space-y-4 max-w-2xl mx-auto w-full">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="glass-soft rounded-2xl p-3.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-cyan-200/75">Start-Herzen</div>
+                <div class="text-xs text-cyan-100/60">Max. 4 durch Seltenheit</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-hearts="2" class="start-hearts-btn px-3 py-1.5 rounded-xl text-sm font-bold border glass-soft border-white/15 cursor-pointer">2 ❤️</button>
+                <button type="button" data-hearts="3" class="start-hearts-btn px-3 py-1.5 rounded-xl text-sm font-bold border bg-rose-500/25 border-rose-400 text-rose-200 cursor-pointer">3 ❤️</button>
+              </div>
+            </div>
+
+            <div class="glass-soft rounded-2xl p-3.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-cyan-200/75">Kategorien-Pool</div>
+                <div class="text-xs text-cyan-100/60">32 deutsche Themengebiete</div>
+              </div>
+              <span class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-400/15 text-emerald-300 border border-emerald-400/30">
+                32 Kategorien aktiv
+              </span>
+            </div>
+          </div>
+
+          <div class="text-center pt-1">
+            <button
+              id="start-local-game-btn"
+              type="button"
+              class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 text-slate-950 font-display text-xl font-bold shadow-xl shadow-amber-500/30 hover:scale-[1.02] active:scale-[0.99] transition cursor-pointer"
+            >
+              🐡 Lokale Party starten!
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- ANSICHT 1B: ONLINE WARTERAUM / LOBBY                                -->
+    <!-- =================================================================== -->
+    <main id="online-room-screen" class="hidden flex-1 flex flex-col justify-center">
+      <div class="glass-card rounded-3xl p-5 sm:p-8 space-y-6 max-w-3xl mx-auto w-full">
+        <!-- Raumcode-Banner -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+          <div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-cyan-200/75">Online-Raumcode</div>
+            <div class="flex items-center gap-2.5 mt-1">
+              <span id="room-code-display" class="font-display text-2xl sm:text-4xl font-bold tracking-wider text-amber-300">KUGEL-0000</span>
+              <span id="room-role-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-300/30">👑 Host</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button
+              id="copy-code-btn"
+              type="button"
+              class="px-3.5 py-2.5 rounded-xl glass-soft hover:bg-white/10 text-xs sm:text-sm font-semibold text-white flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <span>📋</span> <span id="copy-code-label">Code kopieren</span>
+            </button>
+            <button
+              id="copy-link-btn"
+              type="button"
+              class="px-3.5 py-2.5 rounded-xl bg-cyan-400/15 hover:bg-cyan-400/25 border border-cyan-300/30 text-xs sm:text-sm font-semibold text-cyan-100 flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <span>🔗</span> <span id="copy-link-label">Einladungslink</span>
+            </button>
+            <button
+              id="leave-room-btn"
+              type="button"
+              class="px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-xs sm:text-sm font-semibold text-rose-200 transition cursor-pointer"
+            >
+              Verlassen
+            </button>
+          </div>
+        </div>
+
+        <!-- Spielerliste + Host-Einstellungen -->
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-5">
+          <!-- Spielerliste (3 Spalten) -->
+          <div class="md:col-span-3 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="font-display text-lg font-bold text-white">
+                Spieler im Riff (<span id="room-player-count">1</span>/8)
+              </h2>
+              <span class="text-xs text-cyan-200/70">Live synchronisiert</span>
+            </div>
+            <div id="room-players-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Raum-Einstellungen (2 Spalten) -->
+          <div class="md:col-span-2 space-y-3">
+            <h2 class="font-display text-lg font-bold text-white">Spieleinstellungen</h2>
+
+            <div class="glass-soft rounded-2xl p-4 space-y-4">
+              <!-- Start-Herzen -->
+              <div>
+                <div class="flex justify-between text-xs font-semibold text-cyan-200/80 mb-1.5">
+                  <span>Start-Herzen</span>
+                  <span id="setting-hearts-label" class="text-rose-300">3 ❤️</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5" id="room-hearts-group">
+                  <button type="button" data-rhearts="2" class="room-hearts-btn py-1.5 rounded-xl text-xs font-bold border glass-soft border-white/15 cursor-pointer">2 ❤️</button>
+                  <button type="button" data-rhearts="3" class="room-hearts-btn py-1.5 rounded-xl text-xs font-bold border bg-rose-500/25 border-rose-400 text-rose-200 cursor-pointer">3 ❤️</button>
+                  <button type="button" data-rhearts="4" class="room-hearts-btn py-1.5 rounded-xl text-xs font-bold border glass-soft border-white/15 cursor-pointer">4 ❤️</button>
+                </div>
+              </div>
+
+              <!-- Runden-Tempo -->
+              <div>
+                <div class="flex justify-between text-xs font-semibold text-cyan-200/80 mb-1.5">
+                  <span>Zündschnur-Tempo</span>
+                  <span id="setting-tempo-label" class="text-amber-300">Standard</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5" id="room-tempo-group">
+                  <button type="button" data-rtempo="chill" class="room-tempo-btn py-1.5 rounded-xl text-xs font-semibold border glass-soft border-white/15 cursor-pointer">Gemütlich</button>
+                  <button type="button" data-rtempo="normal" class="room-tempo-btn py-1.5 rounded-xl text-xs font-semibold border bg-amber-400/20 border-amber-300 text-amber-200 cursor-pointer">Standard</button>
+                  <button type="button" data-rtempo="turbo" class="room-tempo-btn py-1.5 rounded-xl text-xs font-semibold border glass-soft border-white/15 cursor-pointer">Turbo-Riff</button>
+                </div>
+              </div>
+
+              <!-- KI-Bots auffüllen -->
+              <div>
+                <div class="flex items-center justify-between text-xs font-semibold text-cyan-200/80 mb-1.5">
+                  <span>KI-Bots im Raum</span>
+                  <span id="setting-bots-label" class="text-cyan-300">0 Bots</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="room-remove-bot-btn" type="button" class="flex-1 py-1.5 rounded-xl glass-soft hover:bg-white/10 text-xs font-bold cursor-pointer">− Bot</button>
+                  <button id="room-add-bot-btn" type="button" class="flex-1 py-1.5 rounded-xl glass-soft hover:bg-white/10 text-xs font-bold cursor-pointer">+ Bot</button>
+                </div>
+                <p class="text-[11px] text-cyan-200/55 mt-1">Ideal, wenn ihr weniger als 3 Freunde seid.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer-Aktionen im Warteraum -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-white/10">
+          <button
+            id="toggle-ready-btn"
+            type="button"
+            class="w-full sm:w-auto px-6 py-3.5 rounded-2xl glass-soft hover:bg-white/10 border border-emerald-400/40 text-emerald-200 font-display font-bold text-base transition cursor-pointer"
+          >
+            ✅ Bereit umschalten
+          </button>
+
+          <div class="w-full sm:w-auto flex flex-col sm:items-end gap-1">
+            <button
+              id="start-online-match-btn"
+              type="button"
+              class="w-full sm:w-auto px-9 py-3.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 text-slate-950 font-display text-lg font-bold shadow-xl shadow-amber-500/25 hover:scale-[1.02] transition cursor-pointer"
+            >
+              🐡 Online-Spiel starten!
+            </button>
+            <span id="host-wait-hint" class="text-xs text-cyan-200/70">Mindestens 2 Spieler (inkl. Bots) benötigt.</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- ANSICHT 2: SPIELBILD (ONLINE & LOKAL)                               -->
+    <!-- =================================================================== -->
+    <main id="game-screen" class="hidden flex-1 flex flex-col gap-4">
+      <!-- Spieler-Leiste -->
+      <section id="players-strip" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></section>
+
+      <!-- Zuschauer-Hinweis (falls eliminiert) -->
+      <div id="spectator-banner" class="hidden px-4 py-2.5 rounded-2xl bg-slate-950/75 border border-cyan-300/30 text-center text-xs sm:text-sm text-cyan-100">
+        👀 <strong>Zuschauer-Modus:</strong> Du hast keine Herzen mehr, kannst aber live mitfiebern, bis der Sieger feststeht!
+      </div>
+
+      <!-- Haupt-Arena -->
+      <section class="glass-card rounded-3xl p-4 sm:p-6 flex-1 flex flex-col justify-between gap-5">
+        <!-- Kategorie-Header -->
+        <div class="text-center space-y-2">
+          <div class="inline-flex flex-wrap items-center justify-center gap-2">
+            <span id="round-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-cyan-400/15 text-cyan-200 border border-cyan-300/25">
+              Runde 1
+            </span>
+            <span id="category-tag" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-400/15 text-amber-200 border border-amber-300/25">
+              Kategorie
+            </span>
+            <span id="game-room-badge" class="hidden px-3 py-1 rounded-full text-xs font-bold bg-emerald-400/15 text-emerald-200 border border-emerald-300/25">
+              Raum: KUGEL-0000
+            </span>
+          </div>
+          <h2 id="category-question" class="font-display text-2xl sm:text-4xl font-bold text-white leading-tight max-w-3xl mx-auto">
+            Lade Frage...
+          </h2>
+        </div>
+
+        <!-- Kugelfisch-Bühne -->
+        <div class="relative flex flex-col items-center justify-center py-2 sm:py-4 min-h-[210px] sm:min-h-[245px]">
+          <div
+            id="puffer-glow"
+            class="absolute w-44 h-44 sm:w-56 sm:h-56 rounded-full blur-2xl opacity-30 transition-colors duration-300 pointer-events-none bg-cyan-400"
+          ></div>
+
+          <!-- SVG Kugelfisch -->
+          <div id="puffer-wrapper" class="relative z-10 select-none puffer-idle" style="--puffer-scale: 1;">
+            <svg id="puffer-svg" viewBox="0 0 240 200" class="w-44 h-36 sm:w-56 sm:h-48 drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]">
+              <!-- Lunte / Funken oben rechts -->
+              <path d="M 152 34 Q 172 10 192 18" fill="none" stroke="#eab308" stroke-width="5" stroke-linecap="round" />
+              <circle id="fuse-spark" cx="194" cy="18" r="8" fill="#fef08a" />
+              <circle cx="194" cy="18" r="4" fill="#ef4444" />
+
+              <!-- Stacheln -->
+              <g id="puffer-spikes" fill="#fde68a" stroke="#d97706" stroke-width="2">
+                <polygon points="115,24 122,8 129,24" />
+                <polygon points="78,34 67,18 88,28" />
+                <polygon points="154,36 169,22 162,42" />
+                <polygon points="48,66 28,60 46,77" />
+                <polygon points="190,68 210,63 192,80" />
+                <polygon points="44,108 24,114 46,120" />
+                <polygon points="194,110 214,116 192,122" />
+                <polygon points="62,148 44,162 68,157" />
+                <polygon points="174,148 192,162 168,157" />
+                <polygon points="112,168 119,186 126,168" />
+              </g>
+
+              <!-- Schwanzflosse -->
+              <path d="M 38 102 L 10 80 L 16 102 L 10 124 Z" fill="#f59e0b" stroke="#b45309" stroke-width="2.5" stroke-linejoin="round" />
+
+              <!-- Seitenflossen -->
+              <ellipse cx="95" cy="136" rx="14" ry="8" transform="rotate(-22 95 136)" fill="#fbbf24" stroke="#b45309" stroke-width="2" />
+              <ellipse cx="155" cy="136" rx="14" ry="8" transform="rotate(22 155 136)" fill="#fbbf24" stroke="#b45309" stroke-width="2" />
+
+              <!-- Körper des Kugelfischs -->
+              <ellipse
+                id="puffer-body"
+                cx="120"
+                cy="100"
+                rx="76"
+                ry="68"
+                fill="#fbbf24"
+                stroke="#b45309"
+                stroke-width="3.5"
+              />
+
+              <!-- Hellerer Bauch -->
+              <path
+                d="M 62 122 Q 120 162 178 122 Q 162 162 120 164 Q 78 162 62 122 Z"
+                fill="#fef3c7"
+                opacity="0.85"
+              />
+
+              <!-- Augen -->
+              <g>
+                <circle cx="146" cy="82" r="17" fill="#ffffff" stroke="#78350f" stroke-width="2.5" />
+                <circle id="pupil-right" cx="150" cy="82" r="8" fill="#0f172a" />
+                <circle cx="153" cy="79" r="3" fill="#ffffff" />
+
+                <circle cx="104" cy="82" r="15" fill="#ffffff" stroke="#78350f" stroke-width="2.5" />
+                <circle id="pupil-left" cx="108" cy="82" r="7" fill="#0f172a" />
+                <circle cx="110" cy="79" r="2.5" fill="#ffffff" />
+              </g>
+
+              <!-- Kuss-/Puffer-Mund -->
+              <path
+                id="puffer-mouth"
+                d="M 122 114 Q 130 108 136 114 Q 142 120 134 125 Q 126 126 122 114 Z"
+                fill="#ea580c"
+                stroke="#7c2d12"
+                stroke-width="2"
+              />
+            </svg>
+          </div>
+
+          <!-- Status-Banner unter dem Fisch -->
+          <div id="turn-banner" class="mt-2 px-4 py-1.5 rounded-full bg-slate-950/70 border border-white/15 text-sm font-semibold text-amber-200 flex items-center gap-2">
+            <span id="active-player-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="active-player-text">Bereit...</span>
+          </div>
+        </div>
+
+        <!-- Aktiver Spieler: Seltenheits-Leiste & Eingabe -->
+        <div class="max-w-2xl mx-auto w-full space-y-3">
+          <div class="glass-soft rounded-2xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-cyan-100/80 font-medium">
+                Seltenheits-Leiste (<span id="rarity-player-name" class="text-amber-300 font-semibold">Spieler</span>) — voll = <strong class="text-rose-300">+1 Herz</strong> & Bonus!
+              </span>
+              <span id="rarity-progress-label" class="font-bold text-emerald-300">0 / 100</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-950/80 overflow-hidden border border-white/10">
+              <div
+                id="rarity-progress-bar"
+                class="h-full w-0 bg-gradient-to-r from-emerald-400 via-cyan-300 to-fuchsia-400 transition-all duration-300"
+              ></div>
+            </div>
+          </div>
+
+          <!-- Feedback-Nachricht -->
+          <div id="feedback-box" class="min-h-[44px] px-4 py-2.5 rounded-2xl bg-slate-950/55 border border-white/10 text-sm flex items-center justify-between gap-2 transition">
+            <span id="feedback-text" class="text-cyan-100/85">Tippe eine Antwort und drücke Enter, um den Kugelfisch weiterzugeben!</span>
+            <span id="rarity-badge" class="hidden shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
+          </div>
+
+          <!-- Antwort-Formular -->
+          <form id="answer-form" class="flex gap-2.5">
+            <input
+              id="answer-input"
+              type="text"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              placeholder="Antwort eingeben..."
+              class="flex-1 min-w-0 px-4 py-3.5 rounded-2xl bg-slate-950/75 border-2 border-cyan-300/30 text-white placeholder-cyan-200/40 text-base sm:text-lg font-medium focus:outline-none focus:border-amber-300 transition disabled:opacity-50"
+            />
+            <button
+              id="submit-answer-btn"
+              type="submit"
+              class="px-5 sm:px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-display font-bold text-base sm:text-lg shadow-lg shadow-emerald-500/25 hover:brightness-105 active:scale-[0.98] transition cursor-pointer shrink-0 disabled:opacity-50"
+            >
+              Weitergeben
+            </button>
+          </form>
+
+          <!-- Bereits genannte Wörter in dieser Runde -->
+          <div class="pt-1">
+            <div class="text-[11px] uppercase tracking-wider text-cyan-200/60 font-semibold mb-1.5">
+              Bereits in dieser Runde genannt (<span id="used-count">0</span>)
+            </div>
+            <div id="used-words-list" class="flex flex-wrap gap-1.5 min-h-[28px]">
+              <span class="text-xs text-cyan-200/45 italic">Noch keine Wörter genannt.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- ANSICHT 3: SIEGEREHRUNG / PODIUM                                    -->
+    <!-- =================================================================== -->
+    <main id="gameover-screen" class="hidden flex-1 flex flex-col justify-center">
+      <div class="glass-card rounded-3xl p-6 sm:p-8 max-w-2xl mx-auto w-full text-center space-y-6">
+        <div class="space-y-2">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-bold">
+            <span>👑</span> Siegerehrung
+          </div>
+          <h2 id="winner-title" class="font-display text-3xl sm:text-4xl font-bold text-white">
+            Gewinner/in steht fest!
+          </h2>
+          <p id="winner-subtitle" class="text-sm text-cyan-100/80">
+            Starke Nerven, schnelle Finger und seltene Tiefsee-Funde!
+          </p>
+        </div>
+
+        <!-- Rangliste -->
+        <div id="leaderboard-list" class="space-y-2.5 text-left"></div>
+
+        <!-- Statistiken -->
+        <div id="game-stats" class="grid grid-cols-3 gap-2.5 text-center"></div>
+
+        <div class="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+          <button
+            id="play-again-btn"
+            type="button"
+            class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 text-slate-950 font-display text-lg font-bold shadow-lg shadow-amber-500/25 hover:scale-[1.02] transition cursor-pointer"
+          >
+            🔄 Nochmal spielen
+          </button>
+          <button
+            id="back-lobby-btn"
+            type="button"
+            class="px-6 py-3.5 rounded-2xl glass-soft hover:bg-white/10 text-cyan-100 font-semibold text-base transition cursor-pointer"
+          >
+            Zurück zur Lobby
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Pop-Toast für Runden-Explosion -->
+  <div
+    id="pop-overlay"
+    class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="glass-card rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 border-2 border-rose-400/50">
+      <div class="text-5xl sm:text-6xl">💥🐡💥</div>
+      <h3 id="pop-title" class="font-display text-3xl font-bold text-rose-300">POP! Der Kugelfisch ist geplatzt!</h3>
+      <p id="pop-detail" class="text-sm sm:text-base text-cyan-50/90"></p>
+      <button
+        id="next-round-btn"
+        type="button"
+        class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 text-white font-display text-lg font-bold shadow-lg hover:brightness-110 transition cursor-pointer"
+      >
+        Nächste Runde starten →
+      </button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      onSnapshot,
+      runTransaction,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. FIREBASE INITIALISIERUNG & AUTHENTIFIZIERUNG
+      // =========================================================================
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'kugelfisch-party-de';
+      let firebaseConfig = null;
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          firebaseConfig = typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+        }
+      } catch (e) {
+        console.warn('Firebase-Konfiguration konnte nicht gelesen werden:', e);
+      }
+
+      let db = null;
+      let auth = null;
+      let currentUser = null;
+      let authReadyPromise = Promise.resolve(null);
+
+      const onlinePill = document.getElementById('online-status-pill');
+      const onlineDot = document.getElementById('online-status-dot');
+      const onlineText = document.getElementById('online-status-text');
+
+      function setConnectionStatus(state, text) {
+        if (!onlinePill) return;
+        onlinePill.classList.remove('hidden');
+        onlineText.textContent = text;
+        onlineDot.className = 'w-2 h-2 rounded-full ' + (
+          state === 'ready' ? 'bg-emerald-400' :
+          state === 'error' ? 'bg-rose-400' : 'bg-amber-400 animate-pulse'
+        );
+      }
+
+      if (firebaseConfig) {
+        try {
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
+          setConnectionStatus('connecting', 'Verbinde...');
+
+          authReadyPromise = (async () => {
+            try {
+              if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+              } else {
+                await signInAnonymously(auth);
+              }
+            } catch (err) {
+              console.warn('Custom-Token fehlgeschlagen, versuche Gast-Login:', err);
+              try {
+                await signInAnonymously(auth);
+              } catch (anonErr) {
+                console.error('Firebase Auth Fehler:', anonErr);
+              }
+            }
+            return auth.currentUser;
+          })();
+
+          onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+              setConnectionStatus('ready', 'Online bereit');
+            }
+          });
+        } catch (err) {
+          console.error('Firebase Startfehler:', err);
+          setConnectionStatus('error', 'Offline-Modus');
+        }
+      } else {
+        setConnectionStatus('error', 'Nur Lokal');
+      }
+
+      function getRoomDocRef(roomCode) {
+        return doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode);
+      }
+
+      // =========================================================================
+      // 2. WEB AUDIO SOUND-ENGINE
+      // =========================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+        }
+
+        ensureContext() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        playTick(tension = 0.2) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const baseFreq = 260 + tension * 520;
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.65, now + 0.055);
+
+          gain.gain.setValueAtTime(0.07 + tension * 0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.065);
+        }
+
+        playPass(isRare = false) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const notes = isRare ? [523.25, 659.25, 783.99, 1046.5] : [440, 587.33];
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            const t = now + idx * 0.055;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.11, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.15);
+          });
+        }
+
+        playReject() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.linearRampToValueAtTime(125, now + 0.18);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        }
+
+        playExtraHeart() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const chord = [587.33, 739.99, 880, 1174.66];
+          chord.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.06;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.12, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.26);
+          });
+        }
+
+        playPop() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          const bufferSize = ctx.sampleRate * 0.35;
+          const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.09));
+          }
+          const noise = ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1400, now);
+          filter.frequency.exponentialRampToValueAtTime(160, now + 0.32);
+
+          const noiseGain = ctx.createGain();
+          noiseGain.gain.setValueAtTime(0.35, now);
+          noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+
+          noise.connect(filter);
+          filter.connect(noiseGain);
+          noiseGain.connect(ctx.destination);
+          noise.start(now);
+
+          const osc = ctx.createOscillator();
+          const oscGain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.28);
+          oscGain.gain.setValueAtTime(0.28, now);
+          oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.connect(oscGain);
+          oscGain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.31);
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // =========================================================================
+      // 3. 32 DEUTSCHE KATEGORIEN & WORTDATENBANK
+      // =========================================================================
+      const CATEGORIES = [
+        {
+          id: 'water_bird',
+          tag: 'Tierwelt & Wasser',
+          question: 'Nenne einen Vogel, der am oder im Wasser lebt',
+          common: ['ente', 'schwan', 'moewe', 'möwe', 'pelikan', 'pinguin', 'reiher', 'gans', 'kormoran', 'albatros', 'eisvogel', 'flamingo', 'seeschwalbe', 'taucher', 'blässhuhn', 'blaesshuhn'],
+          rare: ['storch', 'kranich', 'papageitaucher', 'basstoelpel', 'baßtölpel', 'fregattvogel', 'schuhschnabel', 'wasseramsel', 'regenpfeifer', 'haubentaucher', 'löffler', 'loeffler', 'rohrsänger', 'rohrsaenger', 'seetaucher', 'tölpel', 'toelpel', 'watvogel']
+        },
+        {
+          id: 'europe_country',
+          tag: 'Geografie',
+          question: 'Nenne ein Land in Europa',
+          common: ['deutschland', 'frankreich', 'italien', 'spanien', 'oesterreich', 'österreich', 'schweiz', 'polen', 'schweden', 'norwegen', 'griechenland', 'portugal', 'niederlande', 'belgien', 'daenemark', 'dänemark', 'finnland', 'irland', 'kroatien', 'tschechien', 'ungarn', 'rumaenien', 'rumänien'],
+          rare: ['island', 'slowenien', 'slowakei', 'estland', 'lettland', 'litauen', 'luxemburg', 'malta', 'zypern', 'albanien', 'bosnien', 'montenegro', 'nordmazedonien', 'serbien', 'bulgarien', 'moldau', 'andorra', 'monaco', 'san marino', 'liechtenstein', 'vatikan', 'vatikanstadt', 'ukraine', 'belarus']
+        },
+        {
+          id: 'german_state',
+          tag: 'Deutschland',
+          question: 'Nenne ein deutsches Bundesland',
+          common: ['bayern', 'berlin', 'hamburg', 'hessen', 'sachsen', 'nrw', 'nordrhein-westfalen', 'niedersachsen', 'baden-wuerttemberg', 'baden-württemberg'],
+          rare: ['bremen', 'brandenburg', 'mecklenburg-vorpommern', 'rheinland-pfalz', 'saarland', 'sachsen-anhalt', 'schleswig-holstein']
+        },
+        {
+          id: 'instrument',
+          tag: 'Musik',
+          question: 'Nenne ein Musikinstrument',
+          common: ['klavier', 'gitarre', 'schlagzeug', 'flöte', 'floete', 'geige', 'violine', 'trompete', 'saxophon', 'cello', 'klarinette', 'harfe', 'keyboard', 'mundharmonika'],
+          rare: ['posaune', 'tuba', 'fagott', 'oboe', 'akkordeon', 'banjo', 'ukulele', 'mandoline', 'triangel', 'xylophon', 'marimba', 'kontrabass', 'djembe', 'didgeridoo', 'sitar', 'cembalo', 'orgel', 'querflöte', 'querfloete', 'blockflöte', 'blockfloete', 'e-gitarre', 'e-bass']
+        },
+        {
+          id: 'car_brand',
+          tag: 'Mobil & Motoren',
+          question: 'Nenne eine Automarke',
+          common: ['vw', 'volkswagen', 'bmw', 'mercedes', 'mercedes-benz', 'audi', 'porsche', 'opel', 'ford', 'toyota', 'fiat', 'renault', 'peugeot', 'hyundai', 'kia', 'tesla', 'skoda', 'seat'],
+          rare: ['mazda', 'nissan', 'honda', 'subaru', 'volvo', 'alfa romeo', 'aston martin', 'bentley', 'bugatti', 'ferrari', 'lamborghini', 'maserati', 'mclaren', 'rolls-royce', 'jaguar', 'land rover', 'dacia', 'suzuki', 'mitsubishi', 'cupra', 'polestar', 'rivian', 'lucid', 'lotus', 'alpine']
+        },
+        {
+          id: 'fruit_veg',
+          tag: 'Küche & Natur',
+          question: 'Nenne ein Obst oder Gemüse',
+          common: ['apfel', 'banane', 'orange', 'erdbeere', 'kirsche', 'birne', 'traube', 'weintraube', 'zitrone', 'tomate', 'gurke', 'karotte', 'möhre', 'moehre', 'kartoffel', 'zwiebel', 'paprika', 'salat', 'broccoli', 'brokkoli', 'melone', 'wassermelone', 'ananas', 'mango'],
+          rare: ['aubergine', 'zucchini', 'kohlrabi', 'sellerie', 'fenchel', 'pastinake', 'topinambur', 'rhabarber', 'physalis', 'maracuja', 'passionsfrucht', 'granatapfel', 'feige', 'quitte', 'stachelbeere', 'johannisbeere', 'brombeere', 'himbeere', 'heidelbeere', 'blaubeere', 'avocado', 'kumquat', 'litschi', 'drachenfrucht', 'artischocke', 'rosenkohl', 'grünkohl', 'gruenkohl', 'spargel', 'rettich', 'radieschen']
+        },
+        {
+          id: 'animal_b',
+          tag: 'ABC-Tiere',
+          question: 'Nenne ein Tier mit „B“',
+          common: ['baer', 'bär', 'biene', 'biber', 'büffel', 'bueffel', 'brachvogel', 'babuin', 'bonobo'],
+          rare: ['barrakuda', 'beutelwolf', 'beutelratte', 'bison', 'blauschwalbe', 'blaufussboelpel', 'blaufußtölpel', 'blattlaus', 'blindschleiche', 'bockkäfer', 'bockkaefer', 'brüllaffe', 'bruellaffe', 'buckelwal', 'buntbarsch', 'bussard', 'butt']
+        },
+        {
+          id: 'celestial',
+          tag: 'Weltraum',
+          question: 'Nenne einen Planeten oder Himmelskörper',
+          common: ['erde', 'mars', 'jupiter', 'saturn', 'venus', 'merkur', 'uranus', 'neptun', 'mond', 'sonne', 'stern', 'komet', 'asteroid'],
+          rare: ['pluto', 'europa', 'titan', 'io', 'ganymed', 'phobos', 'deimos', 'ceres', 'milchstrasse', 'milchstraße', 'andromeda', 'sirius', 'polaris', 'supernova', 'schwarzes loch', 'nebel', 'meteorit', 'exoplanet', 'zwergplanet']
+        },
+        {
+          id: 'game',
+          tag: 'Spielewelt',
+          question: 'Nenne ein Brettspiel oder Videospiel',
+          common: ['monopoly', 'schach', 'uno', 'mario', 'super mario', 'minecraft', 'tetris', 'fifa', 'ea sports fc', 'zelda', 'pokemon', 'pokémon', 'catan', 'risiko', 'scrabble', 'mensch aergere dich nicht', 'mensch ärgere dich nicht', 'dart', 'darts'],
+          rare: ['carcassonne', 'azul', 'terraforming mars', 'wingspan', 'flügelschlag', 'fluegelschlag', 'splendor', 'dixit', 'codenames', '7 wonders', 'stardew valley', 'hollow knight', 'portal', 'bioshock', 'factorio', 'rimworld', 'celeste', 'elden ring', 'witcher', 'skyrim', 'among us', 'fall guys', 'mühle', 'muehle', 'backgammon', 'go', 'halma']
+        },
+        {
+          id: 'ball_sport',
+          tag: 'Sport & Bewegung',
+          question: 'Nenne eine Sportart mit Ball',
+          common: ['fussball', 'fußball', 'basketball', 'tennis', 'volleyball', 'handball', 'golf', 'tischtennis', 'badminton', 'hockey', 'rugby', 'bowling'],
+          rare: ['squash', 'padel', 'cricket', 'baseball', 'softball', 'polo', 'wasserball', 'faustball', 'korfball', 'lacrosse', 'snooker', 'billard', 'boccia', 'boule', 'petanque', 'pétanque', 'futsal', 'beachvolleyball']
+        },
+        {
+          id: 'drink',
+          tag: 'Getränke',
+          question: 'Nenne ein Getränk',
+          common: ['wasser', 'kaffee', 'tee', 'saft', 'apfelsaft', 'orangensaft', 'cola', 'limo', 'limonade', 'bier', 'wein', 'milch', 'kakao', 'sprudel', 'mineralwasser'],
+          rare: ['espresso', 'cappuccino', 'latte macchiato', 'matcha', 'mate', 'club-mate', 'ginger ale', 'tonic', 'bitter lemon', 'kefir', 'buttermilch', 'molke', 'chai', 'rooibos', 'holunderblütensirup', 'holunderbluetensirup', 'apfelschorle', 'spezi', 'mezcal', 'sake', 'kvass', 'lassi', 'ayran']
+        },
+        {
+          id: 'job',
+          tag: 'Berufe',
+          question: 'Nenne einen Beruf',
+          common: ['arzt', 'ärztin', 'aerztin', 'lehrer', 'lehrerin', 'polizist', 'polizistin', 'feuerwehrmann', 'feuerwehrfrau', 'bäcker', 'baecker', 'koch', 'köchin', 'koechin', 'mechaniker', 'ingenieur', 'pilot', 'kellner', 'kellnerin', 'krankenpfleger', 'anwalt', 'anwaeltin', 'anwältin'],
+          rare: ['architekt', 'architektin', 'astrologe', 'astronaut', 'biologe', 'biologin', 'buchbinder', 'dachdecker', 'dirigent', 'ergotherapeut', 'florist', 'floristin', 'forstwirt', 'glaser', 'goldschmied', 'hebamme', 'imker', 'journalist', 'kapitän', 'kapitaen', 'kartograf', 'konditor', 'kunsthistoriker', 'logopäde', 'logopaede', 'mechatroniker', 'meteorologe', 'notar', 'optiker', 'osteopath', 'physiotherapeut', 'restaurator', 'sommelier', 'statiker', 'uhrmacher', 'veterinär', 'veterinaer', 'winzer', 'zimmerer', 'zoologe']
+        },
+        {
+          id: 'ocean_creature',
+          tag: 'Tiefsee & Riff',
+          question: 'Nenne ein Meeresbewohner-Tier',
+          common: ['hai', 'delfin', 'wal', 'oktopus', 'krake', 'seepferdchen', 'seestern', 'qualle', 'krabbe', 'hummer', 'rochen', 'schildkröte', 'schildkroete', 'garnele', 'muschel'],
+          rare: ['nautilus', 'anglerfisch', 'laternenfisch', 'mondfisch', 'narwal', 'beluga', 'pottwal', 'blauwal', 'orca', 'schwertwal', 'muräne', 'muraene', 'seeigel', 'seegurke', 'anemone', 'einsiedlerkrebs', 'flügelschnecke', 'fluegelschnecke', 'kalmar', 'tintenfisch', 'sägehai', 'saegehai', 'hammerhai', 'walhai', 'dugong', 'seekuh', 'axolotl']
+        },
+        {
+          id: 'clothing',
+          tag: 'Kleidung & Stil',
+          question: 'Nenne ein Kleidungsstück',
+          common: ['hose', 'jeans', 't-shirt', 'pullover', 'pulli', 'jacke', 'mantel', 'kleid', 'rock', 'socken', 'schuhe', 'mütze', 'muetze', 'schal', 'handschuhe', 'hemd', 'bluse'],
+          rare: ['weste', 'blazer', 'cardigan', 'strickjacke', 'poncho', 'cape', 'trenchcoat', 'daunenjacke', 'regenjacke', 'strumpfhose', 'leggings', 'chinos', 'cargohose', 'shorts', 'badehose', 'bikini', 'anzug', 'krawatte', 'fliege', 'gürtel', 'guertel', 'stirnband', 'bolero', 'korsett', 'kimono', 'dirndl', 'lederhose']
+        },
+        {
+          id: 'furniture',
+          tag: 'Wohnen & Möbel',
+          question: 'Nenne ein Möbelstück',
+          common: ['tisch', 'stuhl', 'bett', 'sofa', 'couch', 'schrank', 'regal', 'schreibtisch', 'sessel', 'kommode', 'nachttisch'],
+          rare: ['hocker', 'sideboard', 'vitrine', 'anrichte', 'sekretär', 'sekretaer', 'truhe', 'bank', 'sitzbank', 'liege', 'chaise', 'ottomane', 'schaukelstuhl', 'barstuhl', 'kleiderständer', 'kleiderstaender', 'garderobe', 'aktenschrank', 'couchtisch', 'esstisch', 'beistelltisch', 'hochbett', 'futon']
+        },
+        {
+          id: 'kitchen_tool',
+          tag: 'In der Küche',
+          question: 'Nenne einen Küchengegenstand',
+          common: ['topf', 'pfanne', 'messer', 'gabel', 'löffel', 'loeffel', 'teller', 'tasse', 'glas', 'schüssel', 'schuessel', 'brett', 'schneidebrett', 'sieb', 'toaster', 'mixer', 'wasserkocher'],
+          rare: ['schäler', 'schaeler', 'sparschäler', 'sparschaeler', 'knoblauchpresse', 'kartoffelpresse', 'zitronenpresse', 'reibe', 'käsereibe', 'kaesereibe', 'schneebesen', 'teigschaber', 'nudelsieb', 'pürierstab', 'puerierstab', 'mörser', 'moerser', 'flaschenöffner', 'flaschenoeffner', 'dosenöffner', 'dosenoeffner', 'ausstechform', 'teigrolle', 'nudelholz', 'wok', 'bräter', 'braeter', 'dampfgarer', 'waffeleisen', 'korkenzieher', 'messbecher', 'waage']
+        },
+        {
+          id: 'tree_plant',
+          tag: 'Wald & Flora',
+          question: 'Nenne einen Baum oder eine Pflanze',
+          common: ['eiche', 'buche', 'tanne', 'fichte', 'kiefer', 'birke', 'rose', 'tulpe', 'sonnenblume', 'kaktus', 'farn', 'moos', 'gras', 'linde', 'ahorn'],
+          rare: ['kastanie', 'weide', 'pappel', 'erle', 'esche', 'ulme', 'lärche', 'laerche', 'mammutbaum', 'bonsai', 'orchidee', 'lilie', 'nelke', 'lavendel', 'rosmarin', 'basilikum', 'minze', 'bambus', 'aloe', 'aloe vera', 'edelweiss', 'edelweiß', 'enzian', 'veilchen', 'maiglöckchen', 'maigloechchen', 'hibiskus', 'magnolie', 'holunder']
+        },
+        {
+          id: 'weather',
+          tag: 'Wetter & Himmel',
+          question: 'Nenne ein Wetterphänomen oder eine Wetterlage',
+          common: ['regen', 'schnee', 'sonne', 'sonnenschein', 'wind', 'wolken', 'gewitter', 'blitz', 'donner', 'nebel', 'hagel', 'sturm', 'frost'],
+          rare: ['monsun', 'taifun', 'tornado', 'wirbelsturm', 'orkan', 'graupel', 'glatteis', 'raureif', 'tau', 'luftspiegelung', 'fata morgana', 'föhn', 'foehn', 'sandsturm', 'schneesturm', 'blizzard', 'böen', 'boeen', 'hitzewelle', 'dürre', 'duerre', 'hochdruck', 'tiefdruck', 'polarlicht', 'nordlicht']
+        },
+        {
+          id: 'school_subject',
+          tag: 'Schule & Wissen',
+          question: 'Nenne ein Schulfach',
+          common: ['mathe', 'mathematik', 'deutsch', 'englisch', 'sport', 'kunst', 'musik', 'biologie', 'physik', 'chemie', 'geschichte', 'geografie', 'erdkunde', 'informatik'],
+          rare: ['französisch', 'franzoesisch', 'spanisch', 'latein', 'russisch', 'ethik', 'religion', 'philosophie', 'sozialkunde', 'politik', 'wirtschaft', 'astronomie', 'darstellendes spiel', 'werken', 'textilgestaltung', 'psychologie', 'pädagogik', 'paedagogik']
+        },
+        {
+          id: 'sweet_snack',
+          tag: 'Süßes & Snacks',
+          question: 'Nenne eine Süßigkeit oder einen Snack',
+          common: ['schokolade', 'gummibaerchen', 'gummibärchen', 'chips', 'kekse', 'keks', 'kuchen', 'eis', 'bonbon', 'popcorn', 'nüsse', 'nuesse', 'salzstangen', 'waffeln', 'waffel'],
+          rare: ['lakritz', 'marzipan', 'nougat', 'praline', 'pralinen', 'tiramisu', 'macaron', 'macarons', 'baklava', 'halva', 'schmalzgebäck', 'schmalzgebaeck', 'berliner', 'krapfen', 'windbeutel', 'baiser', 'karamell', 'toffifee', 'erdnussflips', 'nachos', 'brezel', 'reiswaffeln', 'turron', 'mousse au chocolat']
+        },
+        {
+          id: 'city_famous',
+          tag: 'Städte & Metropolen',
+          question: 'Nenne eine bekannte Stadt weltweit',
+          common: ['berlin', 'münchen', 'muenchen', 'hamburg', 'köln', 'koeln', 'frankfurt', 'paris', 'london', 'rom', 'madrid', 'new york', 'tokio', 'tokyo', 'wien', 'zürich', 'zuerich', 'amsterdam', 'barcelona'],
+          rare: ['reykjavik', 'oslo', 'stockholm', 'helsinki', 'tallinn', 'riga', 'vilnius', 'prag', 'budapest', 'warschau', 'krakau', 'lissabon', 'athen', 'dublin', 'edinburgh', 'glasgow', 'venedig', 'florenz', 'neapel', 'seoul', 'bangkok', 'singapur', 'kyoto', 'osaka', 'sydney', 'melbourne', 'vancouver', 'montreal', 'chicago', 'san francisco', 'los angeles', 'rio de janeiro', 'buenos aires', 'kapstadt', 'kairo', 'marrakesch', 'istanbul', 'dubai', 'linz', 'graz', 'salzburg', 'bern']
+        },
+        {
+          id: 'myth_fantasy',
+          tag: 'Mythen & Fantasie',
+          question: 'Nenne ein Fabelwesen oder eine mythologische Figur',
+          common: ['drache', 'einhorn', 'hexe', 'zauberer', 'fee', 'elf', 'zwerg', 'riese', 'vampir', 'werwolf', 'zombie', 'geist', 'meerjungfrau', 'phönix', 'phoenix'],
+          rare: ['greif', 'zentaur', 'minotaurus', 'medusa', 'zyklop', 'pegasus', 'hydra', 'basilisk', 'chimäre', 'chimaere', 'golem', 'troll', 'goblin', 'ork', 'kobold', 'banshee', 'kraken', 'sirene', 'kerberos', 'anubis', 'thor', 'odin', 'loki', 'zeus', 'poseidon', 'walküre', 'walkuere', 'yeti', 'bigfoot', 'nessie']
+        },
+        {
+          id: 'gem_metal',
+          tag: 'Steine & Metalle',
+          question: 'Nenne einen Edelstein oder ein Metall',
+          common: ['gold', 'silber', 'bronze', 'kupfer', 'eisen', 'stahl', 'diamant', 'rubin', 'smaragd', 'saphir', 'platin'],
+          rare: ['titanium', 'titan', 'aluminium', 'zink', 'zinn', 'blei', 'chrom', 'nickel', 'kobalt', 'uran', 'lithium', 'palladium', 'rhodium', 'messing', 'amethyst', 'opal', 'topas', 'turmalin', 'jade', 'bernstein', 'perle', 'aquamarin', 'granat', 'malachit', 'obsidian', 'türkis', 'tuerkis', 'mondstein']
+        },
+        {
+          id: 'body_part',
+          tag: 'Körper & Sinne',
+          question: 'Nenne ein Körperteil',
+          common: ['kopf', 'hand', 'fuss', 'fuß', 'auge', 'augen', 'ohr', 'ohren', 'nase', 'mund', 'arm', 'arme', 'bein', 'beine', 'finger', 'zeh', 'zehen', 'herz', 'rücken', 'ruecken', 'bauch'],
+          rare: ['schlüsselbein', 'schluesselbein', 'schulterblatt', 'kniescheibe', 'ferse', 'knöchel', 'knoechel', 'wade', 'oberschenkel', 'unterarm', 'ellenbogen', 'handgelenk', 'daumen', 'ringfinger', 'zeigefinger', 'wimper', 'wimpern', 'augenbraue', 'nasenflügel', 'nasenfluegel', 'zunge', 'gaumen', 'kehlkopf', 'zwerchfell', 'rippenbogen', 'becken', 'stirn', 'kinn', 'schläfe', 'schlaefe']
+        },
+        {
+          id: 'transport',
+          tag: 'Unterwegs',
+          question: 'Nenne ein Verkehrsmittel',
+          common: ['auto', 'bus', 'zug', 'bahn', 'fahrrad', 'rad', 'motorrad', 'flugzeug', 'schiff', 'boot', 'straßenbahn', 'strassenbahn', 'tram', 'u-bahn', 'taxi', 'roller', 'e-scooter'],
+          rare: ['hubschrauber', 'helikopter', 'segelboot', 'segelschiff', 'fähre', 'faehre', 'u-boot', 'kreuzfahrtschiff', 'kanu', 'kajak', 'ruderboot', 'heißluftballon', 'heissluftballon', 'zeppelin', 'seilbahn', 'gondel', 'rikscha', 'tuktuk', 'tuk-tuk', 'traktor', 'mofa', 'segway', 'monorail', 'schwebebahn', 'dampflok', 'ice']
+        },
+        {
+          id: 'color',
+          tag: 'Farbenwelt',
+          question: 'Nenne eine Farbe oder Farbnuance',
+          common: ['rot', 'blau', 'gelb', 'grün', 'gruen', 'schwarz', 'weiss', 'weiß', 'orange', 'lila', 'violett', 'rosa', 'pink', 'braun', 'grau'],
+          rare: ['türkis', 'tuerkis', 'magenta', 'cyan', 'beige', 'ocker', 'olive', 'olivgrün', 'olivgruen', 'mint', 'mintgrün', 'mintgruen', 'koralle', 'korallenrot', 'bordeaux', 'burgunder', 'flieder', 'lavendel', 'indigo', 'kobaltblau', 'azurblau', 'smaragdgrün', 'smaragdgruen', 'senfgelb', 'creme', 'anthrazit', 'lachs', 'pfirsich', 'aubergine']
+        },
+        {
+          id: 'movie_series',
+          tag: 'Film & Serien',
+          question: 'Nenne einen bekannten Film oder eine Serie',
+          common: ['harry potter', 'star wars', 'herr der ringe', 'titanic', 'avatar', 'matrix', 'inception', 'shrek', 'könig der löwen', 'koenig der loewen', 'findet nemo', 'stranger things', 'breaking bad', 'game of thrones', 'friends', 'simpsons'],
+          rare: ['interstellar', 'parasite', 'spirited away', 'chihiros reise', 'dark', 'babylon berlin', 'der pate', 'pulp fiction', 'forrest gump', 'gladiator', 'jurassic park', 'zurück in die zukunft', 'zurueck in die zukunft', 'blade runner', 'dune', 'the office', 'sherlock', 'chernobyl', 'the crown', 'mandalorian']
+        },
+        {
+          id: 'tool_diy',
+          tag: 'Werkstatt & Bau',
+          question: 'Nenne ein Werkzeug',
+          common: ['hammer', 'säge', 'saege', 'schraubenzieher', 'schraubendreher', 'zange', 'bohrmaschine', 'bohrer', 'schraubenschlüssel', 'schraubenschluessel', 'maßband', 'massband', 'wasserwaage', 'pinsel', 'axt'],
+          rare: ['inbusschlüssel', 'inbusschluessel', 'drehmomentschlüssel', 'stichsäge', 'stichsaege', 'kreissäge', 'kreissaege', 'hobel', 'meißel', 'meissel', 'feile', 'raspel', 'lötkolben', 'loetkolben', 'schraubstock', 'rohrzange', 'kneifzange', 'spitzzange', 'cuttermesser', 'tacker', 'heißklebepistole', 'heissklebepistole', 'winkelschleifer', 'flex', 'akkuschrauber']
+        },
+        {
+          id: 'mountain_river',
+          tag: 'Berge & Flüsse',
+          question: 'Nenne einen Berg, ein Gebirge oder einen Fluss',
+          common: ['rhein', 'donau', 'elbe', 'main', 'weser', 'neckar', 'inn', 'alpen', 'zugspitze', 'mount everest', 'nil', 'amazonas', 'themse', 'seine'],
+          rare: ['matterhorn', 'mont blanc', 'großglockner', 'grossglockner', 'watzmann', 'brocken', 'feldberg', 'harz', 'schwarzwald', 'pyrenäen', 'pyrenaeen', 'anden', 'himalaya', 'kilimandscharo', 'fuji', 'fudschijama', 'mosel', 'isar', 'spree', 'oder', 'wolga', 'mississippi', 'jangtse', 'mekong']
+        },
+        {
+          id: 'breakfast',
+          tag: 'Frühstückstisch',
+          question: 'Nenne etwas, das man zum Frühstück isst oder trinkt',
+          common: ['brot', 'brötchen', 'broetchen', 'semmel', 'marmelade', 'nutella', 'käse', 'kaese', 'wurst', 'ei', 'rührei', 'ruehrei', 'spiegelei', 'müsli', 'muesli', 'cornflakes', 'kaffee', 'orangensaft', 'butter', 'honig', 'croissant'],
+          rare: ['porridge', 'haferbrei', 'pfannkuchen', 'pancakes', 'waffeln', 'french toast', 'armerritter', 'armer ritter', 'avocadotoast', 'granola', 'joghurt', 'quark', 'frischkäse', 'frischkaese', 'lachs', 'räucherlachs', 'raeucherlachs', 'laugenstange', 'brezel', 'zopf', 'hefezopf', 'obstsalat', 'smoothie']
+        },
+        {
+          id: 'hobby',
+          tag: 'Freizeit & Hobbys',
+          question: 'Nenne ein Hobby oder eine Freizeitbeschäftigung',
+          common: ['lesen', 'schwimmen', 'kochen', 'backen', 'malen', 'zeichnen', 'fotografieren', 'wandern', 'radfahren', 'zocken', 'gaming', 'tanzen', 'singen', 'joggen', 'laufen', 'reisen'],
+          rare: ['töpfern', 'toepfern', 'stricken', 'häkeln', 'haekeln', 'sticken', 'origami', 'kalligrafie', 'bouldern', 'klettern', 'tauchen', 'schnorcheln', 'surfen', 'segeln', 'angeln', 'imkern', 'gärtnern', 'gaertnern', 'schach spielen', 'jonglieren', 'zaubern', 'astronomie', 'birdwatching', 'geocaching', 'cosplay']
+        },
+        {
+          id: 'beach_holiday',
+          tag: 'Urlaub & Strand',
+          question: 'Nenne etwas, das man am Strand oder im Urlaub findet',
+          common: ['sand', 'meer', 'wellen', 'muscheln', 'sonnenschirm', 'handtuch', 'sonnenbrille', 'sonnencreme', 'badehose', 'bikini', 'flip-flops', 'eis', 'palme', 'palmen', 'koffer'],
+          rare: ['strandkorb', 'luftmatratze', 'schnorchel', 'taucherbrille', 'flossen', 'treibholz', 'seetang', 'algen', 'dünen', 'duenen', 'leuchtturm', 'promenade', 'strandbar', 'liegestuhl', 'reisepass', 'flugticket', 'postkarte', 'souvenir', 'hangematte', 'hängematte', 'haengematte', 'kühlbox', 'kuehlbox']
+        }
+      ];
+
+      // =========================================================================
+      // 4. HILFSFUNKTIONEN FÜR DEUTSCHE WORTPRÜFUNG & SELTENHEIT
+      // =========================================================================
+      function normalizeGerman(str) {
+        return str
+          .toLowerCase()
+          .trim()
+          .replace(/ä/g, 'ae')
+          .replace(/ö/g, 'oe')
+          .replace(/ü/g, 'ue')
+          .replace(/ß/g, 'ss')
+          .replace(/\s+/g, ' ');
+      }
+
+      function stripArticle(str) {
+        return str
+          .replace(/^(der|die|das|ein|eine|einen|einem|einer)\s+/i, '')
+          .trim();
+      }
+
+      function levenshtein(a, b) {
+        const m = a.length;
+        const n = b.length;
+        if (m === 0) return n;
+        if (n === 0) return m;
+        const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+        for (let i = 0; i <= m; i++) dp[i][0] = i;
+        for (let j = 0; j <= n; j++) dp[0][j] = j;
+        for (let i = 1; i <= m; i++) {
+          for (let j = 1; j <= n; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            dp[i][j] = Math.min(
+              dp[i - 1][j] + 1,
+              dp[i][j - 1] + 1,
+              dp[i - 1][j - 1] + cost
+            );
+          }
+        }
+        return dp[m][n];
+      }
+
+      function evaluateAnswer(rawInput, category, usedNormalizedSet) {
+        const cleaned = rawInput.trim().replace(/\s+/g, ' ');
+        if (cleaned.length < 2) {
+          return { valid: false, reason: 'Zu kurz! Gib mindestens 2 Zeichen ein.' };
+        }
+        if (cleaned.length > 42) {
+          return { valid: false, reason: 'Etwas zu lang – halte deine Antwort knackig!' };
+        }
+        if (/^[0-9\s\-_.,!?@#$%^&*()+=]+$/.test(cleaned)) {
+          return { valid: false, reason: 'Nur Zahlen oder Zeichen zählen nicht – nenne einen Begriff!' };
+        }
+        if (!/[a-zA-ZäöüÄÖÜß]/.test(cleaned)) {
+          return { valid: false, reason: 'Bitte gib ein richtiges Wort ein.' };
+        }
+
+        const normFull = normalizeGerman(cleaned);
+        const normNoArt = normalizeGerman(stripArticle(cleaned));
+        const candidateKeys = normFull === normNoArt ? [normFull] : [normFull, normNoArt];
+
+        for (const k of candidateKeys) {
+          if (usedNormalizedSet.has(k)) {
+            return { valid: false, reason: `„${cleaned}“ wurde in dieser Runde schon genannt!` };
+          }
+        }
+
+        if (category.id === 'animal_b') {
+          if (!normNoArt.startsWith('b')) {
+            return { valid: false, reason: 'Muss mit dem Buchstaben „B“ beginnen!' };
+          }
+        }
+
+        const commonSet = new Set((category.common || []).map(normalizeGerman));
+        const rareSet = new Set((category.rare || []).map(normalizeGerman));
+
+        for (const k of candidateKeys) {
+          if (rareSet.has(k)) {
+            const tier = k.length >= 9 ? 'Tiefsee-Fund' : 'Selten';
+            return {
+              valid: true,
+              key: k,
+              display: cleaned,
+              rarity: tier,
+              points: tier === 'Tiefsee-Fund' ? 45 : 30,
+              fill: tier === 'Tiefsee-Fund' ? 48 : 34
+            };
+          }
+        }
+
+        for (const k of candidateKeys) {
+          if (commonSet.has(k)) {
+            return {
+              valid: true,
+              key: k,
+              display: cleaned,
+              rarity: 'Alltag',
+              points: 15,
+              fill: 16
+            };
+          }
+        }
+
+        if (normNoArt.length >= 4) {
+          for (const target of rareSet) {
+            if (Math.abs(target.length - normNoArt.length) <= 1 && levenshtein(target, normNoArt) === 1) {
+              return {
+                valid: true,
+                key: normNoArt,
+                display: cleaned,
+                rarity: 'Selten',
+                points: 28,
+                fill: 30
+              };
+            }
+          }
+          for (const target of commonSet) {
+            if (Math.abs(target.length - normNoArt.length) <= 1 && levenshtein(target, normNoArt) === 1) {
+              return {
+                valid: true,
+                key: normNoArt,
+                display: cleaned,
+                rarity: 'Alltag',
+                points: 15,
+                fill: 16
+              };
+            }
+          }
+        }
+
+        const hasVowel = /[aeiouäöü]/i.test(normNoArt);
+        const hasWeirdCluster = /[qwx]{2,}|[^aeiouyäöü\s-]{5,}/i.test(normNoArt);
+        const wordCount = normNoArt.split(' ').length;
+
+        if (!hasVowel || hasWeirdCluster || wordCount > 4) {
+          return {
+            valid: false,
+            reason: `„${cleaned}“ passt hier eher nicht oder klingt nach Tipp-Chaos!`
+          };
+        }
+
+        return {
+          valid: true,
+          key: normNoArt,
+          display: cleaned,
+          rarity: 'Clever',
+          points: 22,
+          fill: 24
+        };
+      }
+
+      // =========================================================================
+      // 5. SPIELZUSTAND (ONLINE & LOKAL)
+      // =========================================================================
+      const AVATARS = ['🐡', '🐙', '🦈', '🐬', '🦀', '🐢', '🪼', '🐳'];
+      const DEFAULT_NAMES = ['Lina', 'Jonas', 'Maja', 'Leon', 'Clara', 'Tim', 'Nora', 'Paul'];
+      const AI_NAMES = ['Blubber-Bot', 'Korallen-KI', 'Riff-Rex', 'Tiefsee-Tobi'];
+      const MAX_HEARTS = 4;
+
+      const lobbyConfig = {
+        mode: 'online', // 'online' | 'pass' | 'solo'
+        onlineName: '',
+        onlineAvatar: '🐡',
+        playerCount: 3,
+        playerNames: [...DEFAULT_NAMES.slice(0, 3)],
+        soloName: 'Taucher/in',
+        aiCount: 3,
+        aiDifficulty: 'normal',
+        startHearts: 3
+      };
+
+      // Online-Raum-Status (gespiegelt aus Firestore)
+      const onlineState = {
+        roomCode: null,
+        unsubscribe: null,
+        roomData: null,
+        lastHandledTurnKey: '',
+        lastPopRound: 0,
+        lastCelebratedFinish: false
+      };
+
+      // Lokaler Spielzustand
+      const localState = {
+        active: false,
+        round: 1,
+        players: [],
+        currentPlayerIndex: 0,
+        currentCategory: null,
+        usedCategoryIds: new Set(),
+        usedNormalizedWords: new Set(),
+        usedDisplayWords: [],
+        fuseProgress: 0,
+        fuseSpeedPerSec: 0.068,
+        lastTickTime: 0,
+        tickAccumulator: 0,
+        animFrameId: null,
+        aiTimeoutId: null,
+        stats: {
+          totalAnswers: 0,
+          rareAnswers: 0,
+          extraHeartsEarned: 0
+        }
+      };
+
+      // Gemeinsame Render-Schleife für Online-Timer & Sound-Ticken
+      let onlineAnimFrameId = null;
+      let onlineTickAccumulator = 0;
+      let onlineLastFrameTime = 0;
+      let onlinePopTriggeredForRound = 0;
+      let onlineAiBotTimeout = null;
+
+      // =========================================================================
+      // 6. DOM-REFERENZEN
+      // =========================================================================
+      const dom = {
+        homeBtn: document.getElementById('home-btn'),
+        rulesToggleBtn: document.getElementById('rules-toggle-btn'),
+        closeRulesBtn: document.getElementById('close-rules-btn'),
+        rulesModal: document.getElementById('rules-modal'),
+        soundToggleBtn: document.getElementById('sound-toggle-btn'),
+        soundIcon: document.getElementById('sound-icon'),
+        soundLabel: document.getElementById('sound-label'),
+
+        lobbyScreen: document.getElementById('lobby-screen'),
+        onlineRoomScreen: document.getElementById('online-room-screen'),
+        gameScreen: document.getElementById('game-screen'),
+        gameoverScreen: document.getElementById('gameover-screen'),
+
+        modeOnlineBtn: document.getElementById('mode-online-btn'),
+        modePassBtn: document.getElementById('mode-pass-btn'),
+        modeSoloBtn: document.getElementById('mode-solo-btn'),
+        onlineSetup: document.getElementById('online-setup'),
+        passSetup: document.getElementById('pass-setup'),
+        soloSetup: document.getElementById('solo-setup'),
+        localFooterControls: document.getElementById('local-footer-controls'),
+
+        onlineNameInput: document.getElementById('online-name-input'),
+        avatarPicker: document.getElementById('avatar-picker'),
+        createRoomBtn: document.getElementById('create-room-btn'),
+        joinRoomForm: document.getElementById('join-room-form'),
+        joinCodeInput: document.getElementById('join-code-input'),
+        joinRoomBtn: document.getElementById('join-room-btn'),
+        onlineLobbyError: document.getElementById('online-lobby-error'),
+
+        roomCodeDisplay: document.getElementById('room-code-display'),
+        roomRoleBadge: document.getElementById('room-role-badge'),
+        copyCodeBtn: document.getElementById('copy-code-btn'),
+        copyCodeLabel: document.getElementById('copy-code-label'),
+        copyLinkBtn: document.getElementById('copy-link-btn'),
+        copyLinkLabel: document.getElementById('copy-link-label'),
+        leaveRoomBtn: document.getElementById('leave-room-btn'),
+        roomPlayerCount: document.getElementById('room-player-count'),
+        roomPlayersList: document.getElementById('room-players-list'),
+        settingHeartsLabel: document.getElementById('setting-hearts-label'),
+        settingTempoLabel: document.getElementById('setting-tempo-label'),
+        settingBotsLabel: document.getElementById('setting-bots-label'),
+        roomRemoveBotBtn: document.getElementById('room-remove-bot-btn'),
+        roomAddBotBtn: document.getElementById('room-add-bot-btn'),
+        toggleReadyBtn: document.getElementById('toggle-ready-btn'),
+        startOnlineMatchBtn: document.getElementById('start-online-match-btn'),
+        hostWaitHint: document.getElementById('host-wait-hint'),
+
+        removePlayerBtn: document.getElementById('remove-player-btn'),
+        addPlayerBtn: document.getElementById('add-player-btn'),
+        playerCountBadge: document.getElementById('player-count-badge'),
+        playerInputsGrid: document.getElementById('player-inputs-grid'),
+        soloNameInput: document.getElementById('solo-name-input'),
+        startLocalGameBtn: document.getElementById('start-local-game-btn'),
+
+        playersStrip: document.getElementById('players-strip'),
+        spectatorBanner: document.getElementById('spectator-banner'),
+        roundBadge: document.getElementById('round-badge'),
+        categoryTag: document.getElementById('category-tag'),
+        gameRoomBadge: document.getElementById('game-room-badge'),
+        categoryQuestion: document.getElementById('category-question'),
+
+        pufferWrapper: document.getElementById('puffer-wrapper'),
+        pufferBody: document.getElementById('puffer-body'),
+        pufferGlow: document.getElementById('puffer-glow'),
+        activePlayerDot: document.getElementById('active-player-dot'),
+        activePlayerText: document.getElementById('active-player-text'),
+
+        rarityPlayerName: document.getElementById('rarity-player-name'),
+        rarityProgressLabel: document.getElementById('rarity-progress-label'),
+        rarityProgressBar: document.getElementById('rarity-progress-bar'),
+
+        feedbackBox: document.getElementById('feedback-box'),
+        feedbackText: document.getElementById('feedback-text'),
+        rarityBadge: document.getElementById('rarity-badge'),
+
+        answerForm: document.getElementById('answer-form'),
+        answerInput: document.getElementById('answer-input'),
+        submitAnswerBtn: document.getElementById('submit-answer-btn'),
+        usedCount: document.getElementById('used-count'),
+        usedWordsList: document.getElementById('used-words-list'),
+
+        popOverlay: document.getElementById('pop-overlay'),
+        popTitle: document.getElementById('pop-title'),
+        popDetail: document.getElementById('pop-detail'),
+        nextRoundBtn: document.getElementById('next-round-btn'),
+
+        winnerTitle: document.getElementById('winner-title'),
+        winnerSubtitle: document.getElementById('winner-subtitle'),
+        leaderboardList: document.getElementById('leaderboard-list'),
+        gameStats: document.getElementById('game-stats'),
+        playAgainBtn: document.getElementById('play-again-btn'),
+        backLobbyBtn: document.getElementById('back-lobby-btn'),
+
+        particlesContainer: document.getElementById('particles-container')
+      };
+
+      // =========================================================================
+      // 7. DEKORATIVE UNTERWASSER-BLASEN & PARTIKEL
+      // =========================================================================
+      function createBackgroundBubbles() {
+        const container = document.getElementById('bubbles-container');
+        if (!container) return;
+        for (let i = 0; i < 14; i++) {
+          const b = document.createElement('div');
+          b.className = 'bubble';
+          const size = 12 + Math.floor(Math.random() * 34);
+          b.style.width = `${size}px`;
+          b.style.height = `${size}px`;
+          b.style.left = `${Math.random() * 100}%`;
+          b.style.animationDuration = `${9 + Math.random() * 11}s`;
+          b.style.animationDelay = `${Math.random() * 8}s`;
+          container.appendChild(b);
+        }
+      }
+
+      function spawnBurst(emojis = ['💥', '🐡', '✨', '🫧'], count = 20) {
+        if (!dom.particlesContainer) return;
+        const centerX = window.innerWidth / 2;
+        const centerY = window.innerHeight * 0.45;
+
+        for (let i = 0; i < count; i++) {
+          const el = document.createElement('div');
+          el.className = 'particle text-xl sm:text-2xl';
+          el.textContent = emojis[i % emojis.length];
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const dist = 90 + Math.random() * 190;
+          const tx = Math.cos(angle) * dist;
+          const ty = Math.sin(angle) * dist - 30;
+          const rot = `${Math.floor((Math.random() - 0.5) * 360)}deg`;
+
+          el.style.left = `${centerX}px`;
+          el.style.top = `${centerY}px`;
+          el.style.setProperty('--tx', `${tx}px`);
+          el.style.setProperty('--ty', `${ty}px`);
+          el.style.setProperty('--rot', rot);
+
+          dom.particlesContainer.appendChild(el);
+          setTimeout(() => el.remove(), 900);
+        }
+      }
+
+      function copyToClipboardSafe(text, labelEl, successText) {
+        const original = labelEl.textContent;
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          labelEl.textContent = successText;
+          setTimeout(() => {
+            labelEl.textContent = original;
+          }, 1800);
+        } catch (err) {
+          console.warn('Kopieren fehlgeschlagen:', err);
+        } finally {
+          textarea.remove();
+        }
+      }
+
+      // =========================================================================
+      // 8. SCREEN-NAVIGATION & LOBBY-UI
+      // =========================================================================
+      function showScreen(screenName) {
+        dom.lobbyScreen.classList.toggle('hidden', screenName !== 'lobby');
+        dom.onlineRoomScreen.classList.toggle('hidden', screenName !== 'online-room');
+        dom.gameScreen.classList.toggle('hidden', screenName !== 'game');
+        dom.gameoverScreen.classList.toggle('hidden', screenName !== 'gameover');
+      }
+
+      function renderAvatarPicker() {
+        dom.avatarPicker.innerHTML = '';
+        AVATARS.forEach((av) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const selected = lobbyConfig.onlineAvatar === av;
+          btn.className = `w-9 h-9 rounded-xl flex items-center justify-center text-lg transition cursor-pointer shrink-0 ${
+            selected
+              ? 'bg-amber-400/25 border-2 border-amber-300 scale-105'
+              : 'bg-slate-950/50 border border-white/15 hover:border-cyan-300/40'
+          }`;
+          btn.textContent = av;
+          btn.addEventListener('click', () => {
+            lobbyConfig.onlineAvatar = av;
+            renderAvatarPicker();
+          });
+          dom.avatarPicker.appendChild(btn);
+        });
+      }
+
+      function setMode(mode) {
+        lobbyConfig.mode = mode;
+        const activeClass = 'p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center gap-3.5 bg-cyan-400/15 border-amber-300 shadow-lg shadow-amber-400/10';
+        const idleClass = 'p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center gap-3.5 glass-soft border-white/10 hover:border-cyan-300/40';
+
+        dom.modeOnlineBtn.className = mode === 'online' ? activeClass : idleClass;
+        dom.modePassBtn.className = mode === 'pass' ? activeClass : idleClass;
+        dom.modeSoloBtn.className = mode === 'solo' ? activeClass : idleClass;
+
+        dom.onlineSetup.classList.toggle('hidden', mode !== 'online');
+        dom.passSetup.classList.toggle('hidden', mode !== 'pass');
+        dom.soloSetup.classList.toggle('hidden', mode !== 'solo');
+        dom.localFooterControls.classList.toggle('hidden', mode === 'online');
+      }
+
+      function renderPlayerInputs() {
+        dom.playerCountBadge.textContent = `${lobbyConfig.playerCount} Spieler`;
+        dom.playerInputsGrid.innerHTML = '';
+
+        for (let i = 0; i < lobbyConfig.playerCount; i++) {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'flex items-center gap-2 bg-slate-950/55 border border-cyan-300/20 rounded-xl px-3 py-2';
+
+          const badge = document.createElement('span');
+          badge.className = 'w-6 h-6 rounded-lg bg-amber-400/20 text-amber-300 text-xs font-bold flex items-center justify-center shrink-0';
+          badge.textContent = `${i + 1}`;
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.maxLength = 16;
+          input.value = lobbyConfig.playerNames[i] || `Spieler ${i + 1}`;
+          input.placeholder = `Spieler ${i + 1}`;
+          input.className = 'w-full bg-transparent text-sm text-white focus:outline-none';
+          input.addEventListener('input', (e) => {
+            lobbyConfig.playerNames[i] = e.target.value;
+          });
+
+          wrapper.appendChild(badge);
+          wrapper.appendChild(input);
+          dom.playerInputsGrid.appendChild(wrapper);
+        }
+
+        dom.removePlayerBtn.disabled = lobbyConfig.playerCount <= 2;
+        dom.addPlayerBtn.disabled = lobbyConfig.playerCount >= 8;
+        dom.removePlayerBtn.classList.toggle('opacity-40', lobbyConfig.playerCount <= 2);
+        dom.addPlayerBtn.classList.toggle('opacity-40', lobbyConfig.playerCount >= 8);
+      }
+
+      function showOnlineLobbyError(msg) {
+        if (!msg) {
+          dom.onlineLobbyError.classList.add('hidden');
+          return;
+        }
+        dom.onlineLobbyError.textContent = msg;
+        dom.onlineLobbyError.classList.remove('hidden');
+      }
+
+      // =========================================================================
+      // 9. ONLINE MULTIPLAYER LOGIK (FIRESTORE REALTIME SYNC)
+      // =========================================================================
+      function generateRoomCode() {
+        const digits = Math.floor(1000 + Math.random() * 9000);
+        return `KUGEL-${digits}`;
+      }
+
+      function normalizeRoomCodeInput(raw) {
+        const cleaned = raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+        if (/^\d{4}$/.test(cleaned)) {
+          return `KUGEL-${cleaned}`;
+        }
+        return cleaned;
+      }
+
+      function getOnlineDisplayName() {
+        const val = (dom.onlineNameInput.value || '').trim();
+        if (val) return val;
+        return `Taucher-${Math.floor(100 + Math.random() * 899)}`;
+      }
+
+      function stopOnlineLoops() {
+        if (onlineAnimFrameId) {
+          cancelAnimationFrame(onlineAnimFrameId);
+          onlineAnimFrameId = null;
+        }
+        if (onlineAiBotTimeout) {
+          clearTimeout(onlineAiBotTimeout);
+          onlineAiBotTimeout = null;
+        }
+      }
+
+      async function leaveOnlineRoom() {
+        stopOnlineLoops();
+        dom.popOverlay.classList.add('hidden');
+        dom.gameRoomBadge.classList.add('hidden');
+        dom.spectatorBanner.classList.add('hidden');
+
+        const code = onlineState.roomCode;
+        const uid = currentUser?.uid;
+
+        if (onlineState.unsubscribe) {
+          onlineState.unsubscribe();
+          onlineState.unsubscribe = null;
+        }
+
+        onlineState.roomCode = null;
+        onlineState.roomData = null;
+        onlineState.lastHandledTurnKey = '';
+        onlineState.lastPopRound = 0;
+        onlineState.lastCelebratedFinish = false;
+
+        // URL-Parameter bereinigen, falls vorhanden
+        try {
+          const url = new URL(window.location.href);
+          if (url.searchParams.has('raum')) {
+            url.searchParams.delete('raum');
+            window.history.replaceState({}, '', url.toString());
+          }
+        } catch (_) {}
+
+        showScreen('lobby');
+
+        if (db && code && uid) {
+          try {
+            const ref = getRoomDocRef(code);
+            await runTransaction(db, async (tx) => {
+              const snap = await tx.get(ref);
+              if (!snap.exists()) return;
+              const data = snap.data();
+              const remaining = (data.players || []).filter((p) => p.uid !== uid);
+              if (remaining.filter((p) => !p.isAI).length === 0) {
+                tx.update(ref, { status: 'closed', players: [] });
+                return;
+              }
+              let nextHost = data.hostUid;
+              if (nextHost === uid) {
+                const nextHuman = remaining.find((p) => !p.isAI);
+                nextHost = nextHuman ? nextHuman.uid : '';
+              }
+              tx.update(ref, {
+                players: remaining,
+                hostUid: nextHost
+              });
+            });
+          } catch (err) {
+            console.warn('Fehler beim Verlassen des Raums:', err);
+          }
+        }
+      }
+
+      async function createOnlineRoom() {
+        showOnlineLobbyError('');
+        if (!db) {
+          showOnlineLobbyError('Online-Datenbank ist in dieser Umgebung nicht verfügbar. Nutze bitte den lokalen Modus!');
+          return;
+        }
+
+        dom.createRoomBtn.disabled = true;
+        dom.createRoomBtn.textContent = 'Erstelle Raum...';
+
+        try {
+          const user = currentUser || (await authReadyPromise);
+          if (!user) {
+            showOnlineLobbyError('Anmeldung fehlgeschlagen. Bitte lade die Seite neu.');
+            return;
+          }
+
+          const playerName = getOnlineDisplayName();
+          dom.onlineNameInput.value = playerName;
+
+          let roomCode = generateRoomCode();
+          let ref = getRoomDocRef(roomCode);
+          const existing = await getDoc(ref);
+          if (existing.exists() && existing.data().status !== 'closed') {
+            roomCode = generateRoomCode();
+            ref = getRoomDocRef(roomCode);
+          }
+
+          const initialRoom = {
+            code: roomCode,
+            hostUid: user.uid,
+            status: 'waiting', // 'waiting' | 'playing' | 'pop' | 'finished' | 'closed'
+            settings: {
+              startHearts: 3,
+              tempo: 'normal' // 'chill' | 'normal' | 'turbo'
+            },
+            players: [
+              {
+                uid: user.uid,
+                name: playerName,
+                avatar: lobbyConfig.onlineAvatar,
+                isAI: false,
+                ready: true,
+                hearts: 3,
+                maxHearts: MAX_HEARTS,
+                rarityMeter: 0,
+                score: 0,
+                answersCount: 0,
+                bestWord: '',
+                bestRarityScore: 0,
+                eliminated: false
+              }
+            ],
+            round: 1,
+            currentPlayerIndex: 0,
+            category: null,
+            usedCategoryIds: [],
+            usedWords: [],
+            fuseStartMs: 0,
+            fuseDurationMs: 18000,
+            lastEvent: {
+              type: 'created',
+              message: `${playerName} hat den Raum eröffnet!`,
+              rarity: null,
+              seq: 1
+            },
+            popInfo: null,
+            stats: {
+              totalAnswers: 0,
+              rareAnswers: 0,
+              extraHeartsEarned: 0
+            },
+            updatedAt: serverTimestamp()
+          };
+
+          await setDoc(ref, initialRoom);
+          subscribeToOnlineRoom(roomCode);
+        } catch (err) {
+          console.error('Fehler beim Erstellen des Raums:', err);
+          showOnlineLobbyError('Raum konnte nicht erstellt werden. Bitte versuche es erneut.');
+        } finally {
+          dom.createRoomBtn.disabled = false;
+          dom.createRoomBtn.textContent = '🐡 Raum erstellen';
+        }
+      }
+
+      async function joinOnlineRoom(rawCode) {
+        showOnlineLobbyError('');
+        if (!db) {
+          showOnlineLobbyError('Online-Datenbank ist nicht verfügbar.');
+          return;
+        }
+
+        const roomCode = normalizeRoomCodeInput(rawCode);
+        if (!roomCode || roomCode.length < 4) {
+          showOnlineLobbyError('Bitte gib einen gültigen Raumcode ein (z. B. KUGEL-4829).');
+          return;
+        }
+
+        dom.joinRoomBtn.disabled = true;
+        dom.joinRoomBtn.textContent = '...';
+
+        try {
+          const user = currentUser || (await authReadyPromise);
+          if (!user) {
+            showOnlineLobbyError('Anmeldung fehlgeschlagen.');
+            return;
+          }
+
+          const playerName = getOnlineDisplayName();
+          dom.onlineNameInput.value = playerName;
+
+          const ref = getRoomDocRef(roomCode);
+          await runTransaction(db, async (tx) => {
+            const snap = await tx.get(ref);
+            if (!snap.exists() || snap.data().status === 'closed') {
+              throw new Error('ROOM_NOT_FOUND');
+            }
+            const data = snap.data();
+            const players = [...(data.players || [])];
+            const alreadyIdx = players.findIndex((p) => p.uid === user.uid);
+
+            if (alreadyIdx !== -1) {
+              players[alreadyIdx].name = playerName;
+              players[alreadyIdx].avatar = lobbyConfig.onlineAvatar;
+              tx.update(ref, { players });
+              return;
+            }
+
+            if (data.status !== 'waiting') {
+              throw new Error('GAME_ALREADY_STARTED');
+            }
+            if (players.length >= 8) {
+              throw new Error('ROOM_FULL');
+            }
+
+            players.push({
+              uid: user.uid,
+              name: playerName,
+              avatar: lobbyConfig.onlineAvatar,
+              isAI: false,
+              ready: false,
+              hearts: data.settings?.startHearts || 3,
+              maxHearts: MAX_HEARTS,
+              rarityMeter: 0,
+              score: 0,
+              answersCount: 0,
+              bestWord: '',
+              bestRarityScore: 0,
+              eliminated: false
+            });
+
+            tx.update(ref, {
+              players,
+              updatedAt: serverTimestamp()
+            });
+          });
+
+          subscribeToOnlineRoom(roomCode);
+        } catch (err) {
+          if (err.message === 'ROOM_NOT_FOUND') {
+            showOnlineLobbyError(`Raum „${roomCode}“ wurde nicht gefunden.`);
+          } else if (err.message === 'GAME_ALREADY_STARTED') {
+            showOnlineLobbyError('In diesem Raum läuft bereits eine Partie!');
+          } else if (err.message === 'ROOM_FULL') {
+            showOnlineLobbyError('Dieser Raum ist bereits voll (max. 8 Spieler).');
+          } else {
+            console.error('Join-Fehler:', err);
+            showOnlineLobbyError('Beitritt fehlgeschlagen. Prüfe den Raumcode.');
+          }
+        } finally {
+          dom.joinRoomBtn.disabled = false;
+          dom.joinRoomBtn.textContent = 'Beitreten';
+        }
+      }
+
+      function subscribeToOnlineRoom(roomCode) {
+        if (onlineState.unsubscribe) {
+          onlineState.unsubscribe();
+        }
+        onlineState.roomCode = roomCode;
+        onlineState.lastHandledTurnKey = '';
+        onlineState.lastPopRound = 0;
+        onlineState.lastCelebratedFinish = false;
+
+        const ref = getRoomDocRef(roomCode);
+        onlineState.unsubscribe = onSnapshot(
+          ref,
+          (snap) => {
+            if (!snap.exists() || snap.data().status === 'closed') {
+              leaveOnlineRoom();
+              showOnlineLobbyError('Der Raum wurde geschlossen.');
+              return;
+            }
+            const data = snap.data();
+            onlineState.roomData = data;
+            renderOnlineRoomState(data);
+          },
+          (err) => {
+            console.error('Firestore Realtime-Fehler:', err);
+            showOnlineLobbyError('Verbindung zum Raum unterbrochen.');
+          }
+        );
+      }
+
+      function isOnlineHost(data) {
+        return Boolean(currentUser && data && data.hostUid === currentUser.uid);
+      }
+
+      function renderOnlineRoomState(data) {
+        const myUid = currentUser?.uid;
+        const amHost = isOnlineHost(data);
+
+        // 1. WARTERAUM
+        if (data.status === 'waiting') {
+          stopOnlineLoops();
+          dom.popOverlay.classList.add('hidden');
+          showScreen('online-room');
+
+          dom.roomCodeDisplay.textContent = data.code;
+          dom.roomRoleBadge.textContent = amHost ? '👑 Du bist Host' : '🎮 Mitspieler';
+          dom.roomRoleBadge.className = amHost
+            ? 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-300/30'
+            : 'px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-400/20 text-cyan-200 border border-cyan-300/30';
+
+          const players = data.players || [];
+          dom.roomPlayerCount.textContent = String(players.length);
+          dom.roomPlayersList.innerHTML = '';
+
+          players.forEach((p) => {
+            const isMe = p.uid === myUid;
+            const isRoomHost = p.uid === data.hostUid;
+            const row = document.createElement('div');
+            row.className = `flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border ${
+              isMe ? 'bg-amber-400/15 border-amber-300/40' : 'glass-soft border-white/10'
+            }`;
+
+            const left = document.createElement('div');
+            left.className = 'flex items-center gap-2.5 min-w-0';
+            left.innerHTML = `
+              <span class="w-9 h-9 rounded-xl bg-slate-950/60 flex items-center justify-center text-xl shrink-0">${p.avatar || '🐡'}</span>
+              <div class="truncate">
+                <div class="font-display font-bold text-sm text-white truncate flex items-center gap-1.5">
+                  <span>${p.name}</span>
+                  ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/15 text-cyan-200">Du</span>' : ''}
+                  ${isRoomHost ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200">👑 Host</span>' : ''}
+                  ${p.isAI ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-400/20 text-cyan-200">🤖 Bot</span>' : ''}
+                </div>
+                <div class="text-[11px] text-cyan-200/65">${p.isAI ? 'KI-Mitspieler' : 'Verbunden'}</div>
+              </div>
+            `;
+
+            const right = document.createElement('div');
+            right.className = 'shrink-0';
+            if (p.ready || isRoomHost || p.isAI) {
+              right.innerHTML = '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">✅ Bereit</span>';
+            } else {
+              right.innerHTML = '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-white/10 text-cyan-200/70">⏳ Wartet</span>';
+            }
+
+            row.appendChild(left);
+            row.appendChild(right);
+            dom.roomPlayersList.appendChild(row);
+          });
+
+          // Einstellungen synchronisieren
+          const hearts = data.settings?.startHearts || 3;
+          const tempo = data.settings?.tempo || 'normal';
+          const botCount = players.filter((p) => p.isAI).length;
+
+          dom.settingHeartsLabel.textContent = `${hearts} ❤️`;
+          const tempoNames = { chill: 'Gemütlich', normal: 'Standard', turbo: 'Turbo-Riff' };
+          dom.settingTempoLabel.textContent = tempoNames[tempo] || 'Standard';
+          dom.settingBotsLabel.textContent = `${botCount} ${botCount === 1 ? 'Bot' : 'Bots'}`;
+
+          document.querySelectorAll('.room-hearts-btn').forEach((btn) => {
+            const active = Number(btn.dataset.rhearts) === hearts;
+            btn.disabled = !amHost;
+            btn.className = active
+              ? 'room-hearts-btn py-1.5 rounded-xl text-xs font-bold border bg-rose-500/25 border-rose-400 text-rose-200 cursor-pointer disabled:cursor-default'
+              : 'room-hearts-btn py-1.5 rounded-xl text-xs font-bold border glass-soft border-white/15 cursor-pointer disabled:opacity-50 disabled:cursor-default';
+          });
+
+          document.querySelectorAll('.room-tempo-btn').forEach((btn) => {
+            const active = btn.dataset.rtempo === tempo;
+            btn.disabled = !amHost;
+            btn.className = active
+              ? 'room-tempo-btn py-1.5 rounded-xl text-xs font-semibold border bg-amber-400/20 border-amber-300 text-amber-200 cursor-pointer disabled:cursor-default'
+              : 'room-tempo-btn py-1.5 rounded-xl text-xs font-semibold border glass-soft border-white/15 cursor-pointer disabled:opacity-50 disabled:cursor-default';
+          });
+
+          dom.roomRemoveBotBtn.disabled = !amHost || botCount === 0;
+          dom.roomAddBotBtn.disabled = !amHost || players.length >= 8 || botCount >= 4;
+          dom.roomRemoveBotBtn.classList.toggle('opacity-40', dom.roomRemoveBotBtn.disabled);
+          dom.roomAddBotBtn.classList.toggle('opacity-40', dom.roomAddBotBtn.disabled);
+
+          const me = players.find((p) => p.uid === myUid);
+          dom.toggleReadyBtn.classList.toggle('hidden', amHost);
+          if (me && !amHost) {
+            dom.toggleReadyBtn.textContent = me.ready ? '✅ Du bist bereit!' : '⏳ Als bereit markieren';
+          }
+
+          dom.startOnlineMatchBtn.classList.toggle('hidden', !amHost);
+          if (amHost) {
+            const canStart = players.length >= 2;
+            dom.startOnlineMatchBtn.disabled = !canStart;
+            dom.startOnlineMatchBtn.classList.toggle('opacity-50', !canStart);
+            dom.hostWaitHint.textContent = canStart
+              ? `Bereit zum Start mit ${players.length} Spielern!`
+              : 'Füge mindestens 1 Freund oder KI-Bot hinzu.';
+          } else {
+            dom.hostWaitHint.textContent = 'Warte darauf, dass der Host das Spiel startet...';
+          }
+          return;
+        }
+
+        // 2. AKTIVES SPIEL ODER POP-ZWISCHENSTOPP
+        if (data.status === 'playing' || data.status === 'pop') {
+          showScreen('game');
+          dom.gameRoomBadge.classList.remove('hidden');
+          dom.gameRoomBadge.textContent = `Raum: ${data.code}`;
+
+          dom.roundBadge.textContent = `Runde ${data.round || 1}`;
+          dom.categoryTag.textContent = data.category?.tag || 'Kategorie';
+          dom.categoryQuestion.textContent = data.category?.question || 'Lade Frage...';
+
+          const players = data.players || [];
+          const me = players.find((p) => p.uid === myUid);
+          const isSpectator = Boolean(me && (me.eliminated || me.hearts <= 0));
+          dom.spectatorBanner.classList.toggle('hidden', !isSpectator);
+
+          // Spieler-Leiste rendern
+          renderSharedPlayersStrip(players, data.currentPlayerIndex, myUid);
+
+          // Genannte Wörter rendern
+          const usedWords = data.usedWords || [];
+          renderSharedUsedWords(usedWords);
+
+          // Event-Feedback & Sound auslösen
+          const turnKey = `${data.round}-${data.lastEvent?.seq || 0}`;
+          if (onlineState.lastHandledTurnKey !== turnKey) {
+            onlineState.lastHandledTurnKey = turnKey;
+            const ev = data.lastEvent;
+            if (ev && ev.message) {
+              if (ev.type === 'heart') {
+                sound.playExtraHeart();
+                spawnBurst(['❤️', '💖', '✨'], 14);
+                setFeedback(ev.message, 'heart', ev.rarity);
+              } else if (ev.type === 'pass') {
+                sound.playPass(ev.rarity === 'Selten' || ev.rarity === 'Tiefsee-Fund');
+                setFeedback(ev.message, 'success', ev.rarity);
+              } else {
+                setFeedback(ev.message, 'neutral', null);
+              }
+            }
+          }
+
+          // Aktiver Spieler & Eingabefeld
+          const activePlayer = players[data.currentPlayerIndex];
+          const isMyTurn = Boolean(
+            data.status === 'playing' &&
+            activePlayer &&
+            !activePlayer.isAI &&
+            activePlayer.uid === myUid &&
+            !activePlayer.eliminated
+          );
+
+          if (activePlayer) {
+            dom.activePlayerText.textContent = isMyTurn
+              ? `DU (${activePlayer.name}) bist dran!`
+              : activePlayer.isAI
+              ? `${activePlayer.name} überlegt...`
+              : `${activePlayer.name} ist am Zug...`;
+
+            const displayTarget = me || activePlayer;
+            dom.rarityPlayerName.textContent = displayTarget.name;
+            dom.rarityProgressLabel.textContent = `${displayTarget.rarityMeter || 0} / 100`;
+            dom.rarityProgressBar.style.width = `${Math.min(100, displayTarget.rarityMeter || 0)}%`;
+          }
+
+          dom.answerInput.disabled = !isMyTurn;
+          dom.submitAnswerBtn.disabled = !isMyTurn;
+          dom.answerInput.placeholder = isMyTurn
+            ? 'Deine Antwort eingeben & Enter drücken...'
+            : activePlayer
+            ? `Warte auf ${activePlayer.name}...`
+            : 'Warte...';
+
+          if (isMyTurn && document.activeElement !== dom.answerInput) {
+            dom.answerInput.value = '';
+            setTimeout(() => dom.answerInput.focus(), 40);
+          }
+
+          // Pop-Status behandeln
+          if (data.status === 'pop') {
+            stopOnlineLoops();
+            if (onlineState.lastPopRound !== data.round) {
+              onlineState.lastPopRound = data.round;
+              sound.playPop();
+              spawnBurst(['💥', '🐡', '🫧', '🔥'], 26);
+              dom.pufferWrapper.classList.remove('puffer-idle', 'puffer-low', 'puffer-high');
+              dom.pufferWrapper.classList.add('puffer-pop');
+            }
+
+            dom.popTitle.textContent = data.popInfo?.title || 'POP! Der Kugelfisch ist geplatzt!';
+            dom.popDetail.textContent = data.popInfo?.detail || '';
+            dom.nextRoundBtn.classList.toggle('hidden', !amHost);
+            if (!amHost) {
+              // Für Nicht-Hosts kleinen Hinweis im Detail anhängen
+              dom.popDetail.textContent = `${data.popInfo?.detail || ''} (Host startet gleich die nächste Runde...)`;
+            }
+            dom.popOverlay.classList.remove('hidden');
+            return;
+          }
+
+          // Status === 'playing'
+          dom.popOverlay.classList.add('hidden');
+          dom.pufferWrapper.classList.remove('puffer-pop');
+
+          // Synchronisierte Zündschnur-Animation starten
+          if (!onlineAnimFrameId) {
+            onlineLastFrameTime = performance.now();
+            onlineTickAccumulator = 0;
+            onlineAnimFrameId = requestAnimationFrame(onlineGameLoop);
+          }
+
+          // Host steuert KI-Bots im Online-Spiel
+          if (amHost && activePlayer && activePlayer.isAI && !activePlayer.eliminated) {
+            scheduleOnlineBotTurn(data);
+          } else if (onlineAiBotTimeout) {
+            clearTimeout(onlineAiBotTimeout);
+            onlineAiBotTimeout = null;
+          }
+          return;
+        }
+
+        // 3. SPIELENDE / SIEGEREHRUNG
+        if (data.status === 'finished') {
+          stopOnlineLoops();
+          dom.popOverlay.classList.add('hidden');
+          showScreen('gameover');
+
+          if (!onlineState.lastCelebratedFinish) {
+            onlineState.lastCelebratedFinish = true;
+            spawnBurst(['👑', '🏆', '🎉', '🐡'], 28);
+          }
+
+          renderSharedLeaderboard(data.players || [], data.round || 1, data.stats || {}, true, amHost);
+        }
+      }
+
+      function onlineGameLoop(now) {
+        const data = onlineState.roomData;
+        if (!data || data.status !== 'playing') {
+          onlineAnimFrameId = null;
+          return;
+        }
+
+        const dt = Math.min(0.1, (now - onlineLastFrameTime) / 1000);
+        onlineLastFrameTime = now;
+
+        const elapsed = Math.max(0, Date.now() - (data.fuseStartMs || Date.now()));
+        const duration = Math.max(4000, data.fuseDurationMs || 18000);
+        const progress = Math.min(1, elapsed / duration);
+
+        updatePufferVisualsByProgress(progress);
+
+        onlineTickAccumulator += dt;
+        const tickInterval = Math.max(0.14, 0.58 - progress * 0.4);
+        if (onlineTickAccumulator >= tickInterval) {
+          onlineTickAccumulator = 0;
+          sound.playTick(progress);
+        }
+
+        // Wenn Zündschnur abgelaufen ist, meldet der Host (oder nach 600ms Kulanz auch jeder Client) den Pop atomar
+        const amHost = isOnlineHost(data);
+        const triggerThresholdMs = amHost ? duration : duration + 650;
+        if (elapsed >= triggerThresholdMs && onlinePopTriggeredForRound !== data.round) {
+          onlinePopTriggeredForRound = data.round;
+          triggerOnlinePufferPop(data.round);
+          onlineAnimFrameId = null;
+          return;
+        }
+
+        onlineAnimFrameId = requestAnimationFrame(onlineGameLoop);
+      }
+
+      async function triggerOnlinePufferPop(expectedRound) {
+        if (!db || !onlineState.roomCode) return;
+        const ref = getRoomDocRef(onlineState.roomCode);
+
+        try {
+          await runTransaction(db, async (tx) => {
+            const snap = await tx.get(ref);
+            if (!snap.exists()) return;
+            const data = snap.data();
+            if (data.status !== 'playing' || data.round !== expectedRound) return;
+
+            const players = [...(data.players || [])];
+            const victimIdx = data.currentPlayerIndex;
+            const victim = { ...players[victimIdx] };
+            victim.hearts = Math.max(0, (victim.hearts || 1) - 1);
+            if (victim.hearts === 0) {
+              victim.eliminated = true;
+            }
+            players[victimIdx] = victim;
+
+            const alive = players.filter((p) => !p.eliminated && p.hearts > 0);
+            if (alive.length <= 1) {
+              tx.update(ref, {
+                players,
+                status: 'finished',
+                updatedAt: serverTimestamp()
+              });
+              return;
+            }
+
+            tx.update(ref, {
+              players,
+              status: 'pop',
+              popInfo: {
+                title: `POP! Bei ${victim.name} ist es passiert!`,
+                detail: victim.eliminated
+                  ? `${victim.name} hat kein Herz mehr und ist jetzt Zuschauer!`
+                  : `${victim.name} verliert 1 Herz und hat noch ${victim.hearts} ${victim.hearts === 1 ? 'Herz' : 'Herzen'}.`
+              },
+              updatedAt: serverTimestamp()
+            });
+          });
+        } catch (err) {
+          console.warn('Pop-Transaktion übersprungen:', err);
+        }
+      }
+
+      function scheduleOnlineBotTurn(data) {
+        if (onlineAiBotTimeout) return;
+        const tempo = data.settings?.tempo || 'normal';
+        const delay = tempo === 'turbo'
+          ? 850 + Math.random() * 550
+          : tempo === 'chill'
+          ? 1700 + Math.random() * 1000
+          : 1200 + Math.random() * 800;
+
+        onlineAiBotTimeout = setTimeout(async () => {
+          onlineAiBotTimeout = null;
+          const latest = onlineState.roomData;
+          if (!latest || latest.status !== 'playing' || !isOnlineHost(latest)) return;
+          const activePlayer = (latest.players || [])[latest.currentPlayerIndex];
+          if (!activePlayer || !activePlayer.isAI || activePlayer.eliminated) return;
+
+          const cat = latest.category;
+          const usedSet = new Set((latest.usedWords || []).map((w) => w.key));
+          const pool = [...(cat.rare || []), ...(cat.common || [])].sort(() => Math.random() - 0.5);
+
+          for (const candidate of pool) {
+            const res = evaluateAnswer(candidate, cat, usedSet);
+            if (res.valid) {
+              res.display = candidate
+                .split(' ')
+                .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                .join(' ');
+              await submitOnlineAnswer(res, activePlayer.uid);
+              return;
+            }
+          }
+        }, delay);
+      }
+
+      async function submitOnlineAnswer(evalResult, expectedUid) {
+        if (!db || !onlineState.roomCode) return;
+        const ref = getRoomDocRef(onlineState.roomCode);
+
+        try {
+          await runTransaction(db, async (tx) => {
+            const snap = await tx.get(ref);
+            if (!snap.exists()) return;
+            const data = snap.data();
+            if (data.status !== 'playing') return;
+
+            const players = [...(data.players || [])];
+            const idx = data.currentPlayerIndex;
+            const player = { ...players[idx] };
+            if (!player || player.uid !== expectedUid || player.eliminated) return;
+
+            const usedWords = [...(data.usedWords || [])];
+            if (usedWords.some((w) => w.key === evalResult.key)) {
+              throw new Error('DUPLICATE_WORD');
+            }
+
+            usedWords.push({
+              key: evalResult.key,
+              word: evalResult.display,
+              player: player.name,
+              rarity: evalResult.rarity
+            });
+
+            player.score = (player.score || 0) + evalResult.points;
+            player.answersCount = (player.answersCount || 0) + 1;
+
+            const rarityRank = { 'Alltag': 1, 'Clever': 2, 'Selten': 3, 'Tiefsee-Fund': 4 };
+            const currentRank = rarityRank[evalResult.rarity] || 1;
+            if (currentRank >= (player.bestRarityScore || 0)) {
+              player.bestRarityScore = currentRank;
+              player.bestWord = `${evalResult.display} (${evalResult.rarity})`;
+            }
+
+            const stats = {
+              totalAnswers: (data.stats?.totalAnswers || 0) + 1,
+              rareAnswers: (data.stats?.rareAnswers || 0) + (currentRank >= 3 ? 1 : 0),
+              extraHeartsEarned: data.stats?.extraHeartsEarned || 0
+            };
+
+            let earnedHeart = false;
+            player.rarityMeter = (player.rarityMeter || 0) + evalResult.fill;
+            if (player.rarityMeter >= 100) {
+              player.rarityMeter -= 100;
+              player.score += 50;
+              stats.extraHeartsEarned += 1;
+              if (player.hearts < (player.maxHearts || MAX_HEARTS)) {
+                player.hearts += 1;
+                earnedHeart = true;
+              }
+            }
+
+            players[idx] = player;
+
+            // Nächsten lebenden Spieler bestimmen
+            let nextIdx = idx;
+            for (let step = 1; step <= players.length; step++) {
+              const cand = (idx + step) % players.length;
+              if (!players[cand].eliminated && players[cand].hearts > 0) {
+                nextIdx = cand;
+                break;
+              }
+            }
+
+            // Zündschnur leicht entspannen (2.2 Sekunden Gutschrift), damit man nach einer Antwort Luft hat
+            const nowMs = Date.now();
+            const currentFuseStart = data.fuseStartMs || nowMs;
+            const bonusReliefMs = 2200;
+            const adjustedStartMs = Math.min(nowMs, currentFuseStart + bonusReliefMs);
+
+            const nextSeq = (data.lastEvent?.seq || 0) + 1;
+            const message = earnedHeart
+              ? `${player.name} nennt „${evalResult.display}“ — Seltenheits-Leiste voll! +1 EXTRA-HERZ & +50 Bonus!`
+              : `${player.name}: „${evalResult.display}“ (+${evalResult.points} Pkt) — Kugelfisch wandert weiter!`;
+
+            tx.update(ref, {
+              players,
+              usedWords,
+              currentPlayerIndex: nextIdx,
+              fuseStartMs: adjustedStartMs,
+              stats,
+              lastEvent: {
+                type: earnedHeart ? 'heart' : 'pass',
+                message,
+                rarity: evalResult.rarity,
+                seq: nextSeq
+              },
+              updatedAt: serverTimestamp()
+            });
+          });
+        } catch (err) {
+          if (err.message === 'DUPLICATE_WORD') {
+            sound.playReject();
+            setFeedback(`„${evalResult.display}“ wurde gerade schon genannt!`, 'error', null);
+          } else {
+            console.warn('Fehler beim Senden der Antwort:', err);
+          }
+        }
+      }
+
+      async function hostStartOnlineRound(isFirstRound) {
+        if (!db || !onlineState.roomCode || !onlineState.roomData) return;
+        const data = onlineState.roomData;
+        if (!isOnlineHost(data)) return;
+
+        const ref = getRoomDocRef(onlineState.roomCode);
+        const startHearts = data.settings?.startHearts || 3;
+        const tempo = data.settings?.tempo || 'normal';
+
+        let usedCatIds = isFirstRound ? [] : [...(data.usedCategoryIds || [])];
+        if (usedCatIds.length >= CATEGORIES.length) {
+          usedCatIds = [];
+        }
+        const availCats = CATEGORIES.filter((c) => !usedCatIds.includes(c.id));
+        const chosenCat = availCats[Math.floor(Math.random() * availCats.length)];
+        usedCatIds.push(chosenCat.id);
+
+        let players = [...(data.players || [])];
+        if (isFirstRound) {
+          players = players.map((p) => ({
+            ...p,
+            hearts: startHearts,
+            maxHearts: MAX_HEARTS,
+            rarityMeter: 0,
+            score: 0,
+            answersCount: 0,
+            bestWord: '',
+            bestRarityScore: 0,
+            eliminated: false
+          }));
+        }
+
+        const nextRound = isFirstRound ? 1 : (data.round || 1) + 1;
+        let nextIdx = isFirstRound
+          ? Math.floor(Math.random() * players.length)
+          : data.currentPlayerIndex;
+
+        for (let step = 1; step <= players.length; step++) {
+          const cand = (nextIdx + step) % players.length;
+          if (!players[cand].eliminated && players[cand].hearts > 0) {
+            nextIdx = cand;
+            break;
+          }
+        }
+
+        // Zufällige Zündschnur-Dauer (14 bis 26 Sekunden je nach Tempo)
+        const baseDur = tempo === 'turbo' ? 12500 : tempo === 'chill' ? 20000 : 16000;
+        const randomExtra = Math.floor(Math.random() * 7500);
+        const roundFactor = Math.max(0.72, 1 - (nextRound - 1) * 0.03);
+        const fuseDurationMs = Math.round((baseDur + randomExtra) * roundFactor);
+
+        onlinePopTriggeredForRound = 0;
+
+        await updateDoc(ref, {
+          status: 'playing',
+          round: nextRound,
+          players,
+          currentPlayerIndex: nextIdx,
+          category: {
+            id: chosenCat.id,
+            tag: chosenCat.tag,
+            question: chosenCat.question,
+            common: chosenCat.common,
+            rare: chosenCat.rare
+          },
+          usedCategoryIds: usedCatIds,
+          usedWords: [],
+          fuseStartMs: Date.now(),
+          fuseDurationMs,
+          popInfo: null,
+          stats: isFirstRound
+            ? { totalAnswers: 0, rareAnswers: 0, extraHeartsEarned: 0 }
+            : (data.stats || { totalAnswers: 0, rareAnswers: 0, extraHeartsEarned: 0 }),
+          lastEvent: {
+            type: 'round_start',
+            message: isFirstRound
+              ? 'Los geht’s! Finde einen passenden Begriff und gib den Kugelfisch weiter!'
+              : `Runde ${nextRound}: Neue Kategorie! Schnell antworten, bevor er platzt!`,
+            rarity: null,
+            seq: (data.lastEvent?.seq || 0) + 1
+          },
+          updatedAt: serverTimestamp()
+        });
+      }
+
+      async function hostReturnOnlineToWaiting() {
+        if (!db || !onlineState.roomCode || !onlineState.roomData) return;
+        const data = onlineState.roomData;
+        if (!isOnlineHost(data)) return;
+
+        onlineState.lastCelebratedFinish = false;
+        const ref = getRoomDocRef(onlineState.roomCode);
+        const startHearts = data.settings?.startHearts || 3;
+
+        const resetPlayers = (data.players || []).map((p) => ({
+          ...p,
+          ready: p.uid === data.hostUid || p.isAI,
+          hearts: startHearts,
+          rarityMeter: 0,
+          score: 0,
+          answersCount: 0,
+          bestWord: '',
+          bestRarityScore: 0,
+          eliminated: false
+        }));
+
+        await updateDoc(ref, {
+          status: 'waiting',
+          players: resetPlayers,
+          round: 1,
+          usedWords: [],
+          popInfo: null,
+          updatedAt: serverTimestamp()
+        });
+      }
+
+      // =========================================================================
+      // 10. GEMEINSAME UI-RENDERER FÜR ARENA & SIEGEREHRUNG
+      // =========================================================================
+      function setFeedback(message, type = 'neutral', rarity = null) {
+        dom.feedbackText.textContent = message;
+        dom.feedbackBox.className = 'min-h-[44px] px-4 py-2.5 rounded-2xl border text-sm flex items-center justify-between gap-2 transition ';
+
+        if (type === 'error') {
+          dom.feedbackBox.className += 'bg-rose-950/65 border-rose-400/45 text-rose-200';
+        } else if (type === 'success') {
+          dom.feedbackBox.className += 'bg-emerald-950/60 border-emerald-400/40 text-emerald-200';
+        } else if (type === 'heart') {
+          dom.feedbackBox.className += 'bg-fuchsia-950/65 border-fuchsia-400/50 text-fuchsia-200';
+        } else {
+          dom.feedbackBox.className += 'bg-slate-950/55 border-white/10 text-cyan-100/85';
+        }
+
+        if (rarity) {
+          dom.rarityBadge.classList.remove('hidden');
+          dom.rarityBadge.textContent = rarity;
+          const badgeColors = {
+            'Alltag': 'bg-slate-700/80 text-slate-200 border border-slate-400/30',
+            'Clever': 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40',
+            'Selten': 'bg-sky-500/20 text-sky-300 border border-sky-400/40',
+            'Tiefsee-Fund': 'bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/50'
+          };
+          dom.rarityBadge.className = `shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold ${badgeColors[rarity] || badgeColors['Clever']}`;
+        } else {
+          dom.rarityBadge.classList.add('hidden');
+        }
+      }
+
+      function renderSharedPlayersStrip(players, currentIndex, myUid = null) {
+        dom.playersStrip.innerHTML = '';
+        players.forEach((p, idx) => {
+          const isTurn = idx === currentIndex && !p.eliminated;
+          const isMe = myUid && p.uid === myUid;
+          const card = document.createElement('div');
+          card.className = [
+            'rounded-2xl p-3 border transition flex flex-col justify-between gap-1.5',
+            p.eliminated
+              ? 'bg-slate-950/40 border-white/5 opacity-45'
+              : isTurn
+              ? 'bg-amber-400/15 border-amber-300 shadow-lg shadow-amber-400/10 scale-[1.01]'
+              : 'glass-soft border-white/10'
+          ].join(' ');
+
+          const topRow = document.createElement('div');
+          topRow.className = 'flex items-center justify-between gap-1';
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'font-display font-bold text-sm truncate text-white';
+          const prefix = p.avatar ? `${p.avatar} ` : p.isAI ? '🤖 ' : '';
+          nameSpan.textContent = `${prefix}${p.name}${isMe ? ' (Du)' : ''}`;
+
+          const scoreSpan = document.createElement('span');
+          scoreSpan.className = 'text-xs font-bold text-amber-300 shrink-0';
+          scoreSpan.textContent = `${p.score || 0} Pkt`;
+
+          topRow.appendChild(nameSpan);
+          topRow.appendChild(scoreSpan);
+
+          const heartsRow = document.createElement('div');
+          heartsRow.className = 'flex items-center justify-between text-xs';
+          const maxH = p.maxHearts || MAX_HEARTS;
+          const curH = p.hearts || 0;
+          const heartsText = p.eliminated
+            ? '👀 Zuschauer'
+            : '❤️'.repeat(curH) + '🖤'.repeat(Math.max(0, maxH - curH));
+          heartsRow.innerHTML = `<span>${heartsText}</span><span class="text-[11px] text-cyan-200/65">${p.rarityMeter || 0}%</span>`;
+
+          card.appendChild(topRow);
+          card.appendChild(heartsRow);
+          dom.playersStrip.appendChild(card);
+        });
+      }
+
+      function renderSharedUsedWords(wordsList) {
+        dom.usedCount.textContent = String(wordsList.length);
+        if (wordsList.length === 0) {
+          dom.usedWordsList.innerHTML = '<span class="text-xs text-cyan-200/45 italic">Noch keine Wörter genannt.</span>';
+          return;
+        }
+        dom.usedWordsList.innerHTML = '';
+        wordsList.forEach((entry) => {
+          const pill = document.createElement('span');
+          pill.className = 'px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/10 border border-white/15 text-cyan-50';
+          pill.textContent = entry.word;
+          pill.title = `${entry.player} (${entry.rarity})`;
+          dom.usedWordsList.appendChild(pill);
+        });
+      }
+
+      function updatePufferVisualsByProgress(t) {
+        const clamped = Math.max(0, Math.min(1, t));
+        const scale = (1 + clamped * 0.48).toFixed(3);
+        dom.pufferWrapper.style.setProperty('--puffer-scale', scale);
+
+        dom.pufferWrapper.classList.remove('puffer-idle', 'puffer-low', 'puffer-high');
+        if (clamped > 0.72) {
+          dom.pufferWrapper.classList.add('puffer-high');
+          dom.pufferBody.setAttribute('fill', '#fb7185');
+          dom.pufferGlow.className = 'absolute w-48 h-48 sm:w-60 sm:h-60 rounded-full blur-2xl opacity-55 transition-colors duration-200 pointer-events-none bg-rose-500';
+        } else if (clamped > 0.42) {
+          dom.pufferWrapper.classList.add('puffer-low');
+          dom.pufferBody.setAttribute('fill', '#fb923c');
+          dom.pufferGlow.className = 'absolute w-44 h-44 sm:w-56 sm:h-56 rounded-full blur-2xl opacity-40 transition-colors duration-200 pointer-events-none bg-amber-400';
+        } else {
+          dom.pufferWrapper.classList.add('puffer-idle');
+          dom.pufferBody.setAttribute('fill', '#fbbf24');
+          dom.pufferGlow.className = 'absolute w-44 h-44 sm:w-56 sm:h-56 rounded-full blur-2xl opacity-30 transition-colors duration-200 pointer-events-none bg-cyan-400';
+        }
+      }
+
+      function renderSharedLeaderboard(players, totalRounds, stats, isOnline, amHost) {
+        const ranked = [...players].sort((a, b) => {
+          const aAlive = !a.eliminated && a.hearts > 0 ? 1 : 0;
+          const bAlive = !b.eliminated && b.hearts > 0 ? 1 : 0;
+          if (aAlive !== bAlive) return bAlive - aAlive;
+          if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
+          return (b.hearts || 0) - (a.hearts || 0);
+        });
+
+        const winner = ranked[0];
+        dom.winnerTitle.textContent = `👑 ${winner.name} gewinnt!`;
+        dom.winnerSubtitle.textContent = `${winner.score || 0} Punkte • ${winner.answersCount || 0} gültige Antworten • ${winner.hearts || 0} ${(winner.hearts || 0) === 1 ? 'Herz' : 'Herzen'} übrig`;
+
+        dom.leaderboardList.innerHTML = '';
+        ranked.forEach((p, idx) => {
+          const row = document.createElement('div');
+          const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+          const bestInfo = p.bestWord ? ` • Top-Wort: ${p.bestWord}` : '';
+          row.className = `flex items-center justify-between gap-3 p-3.5 rounded-2xl border ${
+            idx === 0
+              ? 'bg-amber-400/20 border-amber-300'
+              : 'glass-soft border-white/10'
+          }`;
+          row.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="text-lg font-bold w-7 text-center">${medal}</span>
+              <div class="truncate">
+                <div class="font-display font-bold text-white truncate">${p.avatar ? p.avatar + ' ' : p.isAI ? '🤖 ' : ''}${p.name}</div>
+                <div class="text-xs text-cyan-200/70 truncate">${p.answersCount || 0} Antworten${bestInfo}</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-display font-bold text-amber-300">${p.score || 0} Pkt</div>
+              <div class="text-xs">${(p.hearts || 0) > 0 ? '❤️'.repeat(p.hearts) : '🖤'}</div>
+            </div>
+          `;
+          dom.leaderboardList.appendChild(row);
+        });
+
+        dom.gameStats.innerHTML = `
+          <div class="glass-soft rounded-2xl p-3">
+            <div class="font-display text-2xl font-bold text-cyan-200">${totalRounds}</div>
+            <div class="text-xs text-cyan-100/65">Gespielte Runden</div>
+          </div>
+          <div class="glass-soft rounded-2xl p-3">
+            <div class="font-display text-2xl font-bold text-emerald-300">${stats.totalAnswers || 0}</div>
+            <div class="text-xs text-cyan-100/65">Gültige Antworten</div>
+          </div>
+          <div class="glass-soft rounded-2xl p-3">
+            <div class="font-display text-2xl font-bold text-fuchsia-300">${stats.extraHeartsEarned || 0}</div>
+            <div class="text-xs text-cyan-100/65">Extra-Herzen erspielt</div>
+          </div>
+        `;
+
+        if (isOnline) {
+          dom.playAgainBtn.classList.toggle('hidden', !amHost);
+          dom.playAgainBtn.textContent = '🔄 Nochmal in dieser Lobby';
+          dom.backLobbyBtn.textContent = 'Raum verlassen';
+        } else {
+          dom.playAgainBtn.classList.remove('hidden');
+          dom.playAgainBtn.textContent = '🔄 Nochmal spielen';
+          dom.backLobbyBtn.textContent = 'Einstellungen ändern';
+        }
+      }
+
+      // =========================================================================
+      // 11. LOKALER SPIELMODUS (PASS-THE-DEVICE & SOLO VS. KI)
+      // =========================================================================
+      function stopLocalLoops() {
+        localState.active = false;
+        if (localState.animFrameId) {
+          cancelAnimationFrame(localState.animFrameId);
+          localState.animFrameId = null;
+        }
+        if (localState.aiTimeoutId) {
+          clearTimeout(localState.aiTimeoutId);
+          localState.aiTimeoutId = null;
+        }
+      }
+
+      function pickLocalCategory() {
+        if (localState.usedCategoryIds.size >= CATEGORIES.length) {
+          localState.usedCategoryIds.clear();
+        }
+        const available = CATEGORIES.filter((c) => !localState.usedCategoryIds.has(c.id));
+        const chosen = available[Math.floor(Math.random() * available.length)];
+        localState.usedCategoryIds.add(chosen.id);
+        return chosen;
+      }
+
+      function buildLocalPlayers() {
+        const players = [];
+        if (lobbyConfig.mode === 'pass') {
+          for (let i = 0; i < lobbyConfig.playerCount; i++) {
+            const rawName = (lobbyConfig.playerNames[i] || '').trim();
+            players.push({
+              id: i,
+              name: rawName || `Spieler ${i + 1}`,
+              avatar: AVATARS[i % AVATARS.length],
+              isAI: false,
+              hearts: lobbyConfig.startHearts,
+              maxHearts: MAX_HEARTS,
+              rarityMeter: 0,
+              score: 0,
+              answersCount: 0,
+              bestWord: '',
+              bestRarityScore: 0,
+              eliminated: false
+            });
+          }
+        } else {
+          const userName = (dom.soloNameInput.value || '').trim() || 'Taucher/in';
+          players.push({
+            id: 0,
+            name: userName,
+            avatar: '🐡',
+            isAI: false,
+            hearts: lobbyConfig.startHearts,
+            maxHearts: MAX_HEARTS,
+            rarityMeter: 0,
+            score: 0,
+            answersCount: 0,
+            bestWord: '',
+            bestRarityScore: 0,
+            eliminated: false
+          });
+
+          for (let i = 0; i < lobbyConfig.aiCount; i++) {
+            players.push({
+              id: i + 1,
+              name: AI_NAMES[i] || `KI ${i + 1}`,
+              avatar: '🤖',
+              isAI: true,
+              hearts: lobbyConfig.startHearts,
+              maxHearts: MAX_HEARTS,
+              rarityMeter: 0,
+              score: 0,
+              answersCount: 0,
+              bestWord: '',
+              bestRarityScore: 0,
+              eliminated: false
+            });
+          }
+        }
+        return players;
+      }
+
+      function advanceLocalPlayer(startIndex) {
+        const len = localState.players.length;
+        for (let offset = 1; offset <= len; offset++) {
+          const idx = (startIndex + offset) % len;
+          const p = localState.players[idx];
+          if (!p.eliminated && p.hearts > 0) {
+            localState.currentPlayerIndex = idx;
+            return p;
+          }
+        }
+        return null;
+      }
+
+      function startLocalMatch() {
+        stopLocalLoops();
+        dom.popOverlay.classList.add('hidden');
+        dom.gameRoomBadge.classList.add('hidden');
+        dom.spectatorBanner.classList.add('hidden');
+
+        localState.round = 1;
+        localState.usedCategoryIds.clear();
+        localState.players = buildLocalPlayers();
+        localState.currentPlayerIndex = Math.floor(Math.random() * localState.players.length);
+        localState.stats = {
+          totalAnswers: 0,
+          rareAnswers: 0,
+          extraHeartsEarned: 0
+        };
+
+        showScreen('game');
+        startLocalRound(true);
+      }
+
+      function startLocalRound(isFirstRound = false) {
+        dom.popOverlay.classList.add('hidden');
+        localState.currentCategory = pickLocalCategory();
+        localState.usedNormalizedWords.clear();
+        localState.usedDisplayWords = [];
+
+        const baseSpeed = lobbyConfig.mode === 'solo' && lobbyConfig.aiDifficulty === 'turbo'
+          ? 0.082
+          : lobbyConfig.mode === 'solo' && lobbyConfig.aiDifficulty === 'chill'
+          ? 0.055
+          : 0.068;
+        const roundScale = Math.min(1.35, 1 + (localState.round - 1) * 0.04);
+        localState.fuseSpeedPerSec = (baseSpeed + Math.random() * 0.025) * roundScale;
+        localState.fuseProgress = 0.08 + Math.random() * 0.14;
+        localState.tickAccumulator = 0;
+
+        if (!isFirstRound) {
+          localState.round += 1;
+          advanceLocalPlayer(localState.currentPlayerIndex);
+        } else if (localState.players[localState.currentPlayerIndex].eliminated) {
+          advanceLocalPlayer(localState.currentPlayerIndex);
+        }
+
+        dom.roundBadge.textContent = `Runde ${localState.round}`;
+        dom.categoryTag.textContent = localState.currentCategory.tag;
+        dom.categoryQuestion.textContent = localState.currentCategory.question;
+
+        dom.pufferWrapper.classList.remove('puffer-pop');
+        dom.pufferWrapper.classList.add('puffer-idle');
+
+        setFeedback(
+          isFirstRound
+            ? 'Los geht’s! Finde einen passenden Begriff und gib den Kugelfisch weiter!'
+            : 'Neue Kategorie! Schnapp dir die Antwort, bevor der Kugelfisch platzt!',
+          'neutral'
+        );
+
+        renderSharedUsedWords(localState.usedDisplayWords);
+        renderSharedPlayersStrip(localState.players, localState.currentPlayerIndex, null);
+        updateLocalTurnUI();
+
+        localState.active = true;
+        localState.lastTickTime = performance.now();
+        localState.animFrameId = requestAnimationFrame(localGameLoop);
+        scheduleLocalAIifNeeded();
+      }
+
+      function updateLocalTurnUI() {
+        const current = localState.players[localState.currentPlayerIndex];
+        if (!current) return;
+
+        const isHumanTurn = !current.isAI && localState.active;
+        dom.activePlayerText.textContent = current.isAI
+          ? `${current.name} überlegt...`
+          : `${current.name} ist dran!`;
+
+        dom.rarityPlayerName.textContent = current.name;
+        dom.rarityProgressLabel.textContent = `${current.rarityMeter} / 100`;
+        dom.rarityProgressBar.style.width = `${Math.min(100, current.rarityMeter)}%`;
+
+        dom.answerInput.disabled = !isHumanTurn;
+        dom.submitAnswerBtn.disabled = !isHumanTurn;
+        dom.answerInput.placeholder = current.isAI
+          ? `${current.name} sucht eine Antwort...`
+          : `${current.name}: Antwort eingeben...`;
+
+        if (isHumanTurn) {
+          setTimeout(() => {
+            if (localState.active && !current.isAI) {
+              dom.answerInput.focus();
+            }
+          }, 30);
+        }
+      }
+
+      function localGameLoop(now) {
+        if (!localState.active) return;
+
+        const dt = Math.min(0.1, (now - localState.lastTickTime) / 1000);
+        localState.lastTickTime = now;
+
+        localState.fuseProgress += localState.fuseSpeedPerSec * dt;
+        updatePufferVisualsByProgress(localState.fuseProgress);
+
+        localState.tickAccumulator += dt;
+        const tickInterval = Math.max(0.14, 0.58 - localState.fuseProgress * 0.4);
+        if (localState.tickAccumulator >= tickInterval) {
+          localState.tickAccumulator = 0;
+          sound.playTick(localState.fuseProgress);
+        }
+
+        if (localState.fuseProgress >= 1) {
+          triggerLocalPop();
+          return;
+        }
+
+        localState.animFrameId = requestAnimationFrame(localGameLoop);
+      }
+
+      function triggerLocalPop() {
+        stopLocalLoops();
+        sound.playPop();
+        spawnBurst(['💥', '🐡', '🫧', '🔥'], 26);
+
+        dom.pufferWrapper.classList.remove('puffer-idle', 'puffer-low', 'puffer-high');
+        dom.pufferWrapper.classList.add('puffer-pop');
+
+        const victim = localState.players[localState.currentPlayerIndex];
+        victim.hearts = Math.max(0, victim.hearts - 1);
+        if (victim.hearts === 0) {
+          victim.eliminated = true;
+        }
+
+        renderSharedPlayersStrip(localState.players, localState.currentPlayerIndex, null);
+
+        const alive = localState.players.filter((p) => !p.eliminated && p.hearts > 0);
+        if (alive.length <= 1 || (lobbyConfig.mode === 'solo' && localState.players[0].eliminated)) {
+          setTimeout(() => {
+            showScreen('gameover');
+            spawnBurst(['👑', '🏆', '🎉', '🐡'], 28);
+            renderSharedLeaderboard(localState.players, localState.round, localState.stats, false, true);
+          }, 550);
+          return;
+        }
+
+        dom.popTitle.textContent = `POP! Bei ${victim.name} ist es passiert!`;
+        dom.popDetail.textContent = victim.eliminated
+          ? `${victim.name} hat kein Herz mehr und scheidet aus!`
+          : `${victim.name} verliert 1 Herz und hat jetzt noch ${victim.hearts} ${victim.hearts === 1 ? 'Herz' : 'Herzen'}.`;
+        dom.nextRoundBtn.classList.remove('hidden');
+
+        setTimeout(() => {
+          dom.popOverlay.classList.remove('hidden');
+        }, 420);
+      }
+
+      function processLocalValidAnswer(player, result) {
+        localState.usedNormalizedWords.add(result.key);
+        localState.usedDisplayWords.push({
+          word: result.display,
+          player: player.name,
+          rarity: result.rarity
+        });
+
+        player.score += result.points;
+        player.answersCount += 1;
+        localState.stats.totalAnswers += 1;
+
+        const rarityRank = { 'Alltag': 1, 'Clever': 2, 'Selten': 3, 'Tiefsee-Fund': 4 };
+        const rank = rarityRank[result.rarity] || 1;
+        if (rank >= (player.bestRarityScore || 0)) {
+          player.bestRarityScore = rank;
+          player.bestWord = `${result.display} (${result.rarity})`;
+        }
+
+        if (rank >= 3) {
+          localState.stats.rareAnswers += 1;
+        }
+
+        let earnedHeart = false;
+        player.rarityMeter += result.fill;
+        if (player.rarityMeter >= 100) {
+          player.rarityMeter -= 100;
+          player.score += 50;
+          localState.stats.extraHeartsEarned += 1;
+          if (player.hearts < player.maxHearts) {
+            player.hearts += 1;
+            earnedHeart = true;
+          }
+        }
+
+        localState.fuseProgress = Math.max(0.05, localState.fuseProgress - 0.14);
+        localState.fuseSpeedPerSec = Math.min(0.16, localState.fuseSpeedPerSec * 1.028);
+
+        if (earnedHeart) {
+          sound.playExtraHeart();
+          spawnBurst(['❤️', '💖', '✨'], 14);
+          setFeedback(
+            `${player.name} nennt „${result.display}“ — Seltenheits-Leiste voll! +1 EXTRA-HERZ & +50 Bonus!`,
+            'heart',
+            result.rarity
+          );
+        } else {
+          sound.playPass(rank >= 3);
+          setFeedback(
+            `${player.name}: „${result.display}“ (+${result.points} Pkt) — Kugelfisch wandert weiter!`,
+            'success',
+            result.rarity
+          );
+        }
+
+        renderSharedUsedWords(localState.usedDisplayWords);
+        advanceLocalPlayer(localState.currentPlayerIndex);
+        renderSharedPlayersStrip(localState.players, localState.currentPlayerIndex, null);
+        updateLocalTurnUI();
+        scheduleLocalAIifNeeded();
+      }
+
+      function scheduleLocalAIifNeeded() {
+        if (localState.aiTimeoutId) {
+          clearTimeout(localState.aiTimeoutId);
+          localState.aiTimeoutId = null;
+        }
+        if (!localState.active) return;
+
+        const current = localState.players[localState.currentPlayerIndex];
+        if (!current || !current.isAI || current.eliminated) return;
+
+        const delayByDiff = {
+          chill: 1650 + Math.random() * 1100,
+          normal: 1150 + Math.random() * 850,
+          turbo: 750 + Math.random() * 550
+        };
+        const delay = delayByDiff[lobbyConfig.aiDifficulty] || 1200;
+
+        localState.aiTimeoutId = setTimeout(() => {
+          if (!localState.active) return;
+          const activePlayer = localState.players[localState.currentPlayerIndex];
+          if (!activePlayer || !activePlayer.isAI || activePlayer.eliminated) return;
+
+          const cat = localState.currentCategory;
+          const pool = [...(cat.rare || []), ...(cat.common || [])].sort(() => Math.random() - 0.5);
+
+          for (const candidate of pool) {
+            const evalRes = evaluateAnswer(candidate, cat, localState.usedNormalizedWords);
+            if (evalRes.valid) {
+              evalRes.display = candidate
+                .split(' ')
+                .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                .join(' ');
+              processLocalValidAnswer(activePlayer, evalRes);
+              return;
+            }
+          }
+          scheduleLocalAIifNeeded();
+        }, delay);
+      }
+
+      // =========================================================================
+      // 12. EVENT-LISTENER BINDEN & STARTEN
+      // =========================================================================
+      function bindEvents() {
+        dom.rulesToggleBtn.addEventListener('click', () => {
+          dom.rulesModal.classList.toggle('hidden');
+        });
+        dom.closeRulesBtn.addEventListener('click', () => {
+          dom.rulesModal.classList.add('hidden');
+        });
+
+        dom.soundToggleBtn.addEventListener('click', () => {
+          sound.muted = !sound.muted;
+          if (!sound.muted) {
+            sound.ensureContext();
+            sound.playTick(0.4);
+          }
+          dom.soundIcon.textContent = sound.muted ? '🔇' : '🔊';
+          dom.soundLabel.textContent = sound.muted ? 'Ton aus' : 'Ton an';
+        });
+
+        dom.homeBtn.addEventListener('click', () => {
+          if (onlineState.roomCode) {
+            leaveOnlineRoom();
+          } else {
+            stopLocalLoops();
+            dom.popOverlay.classList.add('hidden');
+            showScreen('lobby');
+          }
+        });
+
+        dom.modeOnlineBtn.addEventListener('click', () => setMode('online'));
+        dom.modePassBtn.addEventListener('click', () => setMode('pass'));
+        dom.modeSoloBtn.addEventListener('click', () => setMode('solo'));
+
+        // Online-Lobby Aktionen
+        dom.createRoomBtn.addEventListener('click', () => {
+          sound.ensureContext();
+          createOnlineRoom();
+        });
+
+        dom.joinRoomForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          sound.ensureContext();
+          joinOnlineRoom(dom.joinCodeInput.value);
+        });
+
+        dom.copyCodeBtn.addEventListener('click', () => {
+          if (!onlineState.roomCode) return;
+          copyToClipboardSafe(onlineState.roomCode, dom.copyCodeLabel, 'Kopiert!');
+        });
+
+        dom.copyLinkBtn.addEventListener('click', () => {
+          if (!onlineState.roomCode) return;
+          const url = new URL(window.location.href);
+          url.searchParams.set('raum', onlineState.roomCode);
+          copyToClipboardSafe(url.toString(), dom.copyLinkLabel, 'Link kopiert!');
+        });
+
+        dom.leaveRoomBtn.addEventListener('click', () => {
+          leaveOnlineRoom();
+        });
+
+        // Host-Einstellungen im Online-Warteraum
+        document.querySelectorAll('.room-hearts-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const data = onlineState.roomData;
+            if (!data || !isOnlineHost(data) || !onlineState.roomCode) return;
+            const newHearts = Number(btn.dataset.rhearts);
+            await updateDoc(getRoomDocRef(onlineState.roomCode), {
+              'settings.startHearts': newHearts,
+              updatedAt: serverTimestamp()
+            });
+          });
+        });
+
+        document.querySelectorAll('.room-tempo-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const data = onlineState.roomData;
+            if (!data || !isOnlineHost(data) || !onlineState.roomCode) return;
+            const newTempo = btn.dataset.rtempo;
+            await updateDoc(getRoomDocRef(onlineState.roomCode), {
+              'settings.tempo': newTempo,
+              updatedAt: serverTimestamp()
+            });
+          });
+        });
+
+        dom.roomAddBotBtn.addEventListener('click', async () => {
+          const data = onlineState.roomData;
+          if (!data || !isOnlineHost(data) || !onlineState.roomCode) return;
+          const players = [...(data.players || [])];
+          const botCount = players.filter((p) => p.isAI).length;
+          if (players.length >= 8 || botCount >= 4) return;
+
+          players.push({
+            uid: `bot-${Date.now()}-${botCount}`,
+            name: AI_NAMES[botCount] || `Riff-Bot ${botCount + 1}`,
+            avatar: '🤖',
+            isAI: true,
+            ready: true,
+            hearts: data.settings?.startHearts || 3,
+            maxHearts: MAX_HEARTS,
+            rarityMeter: 0,
+            score: 0,
+            answersCount: 0,
+            bestWord: '',
+            bestRarityScore: 0,
+            eliminated: false
+          });
+
+          await updateDoc(getRoomDocRef(onlineState.roomCode), {
+            players,
+            updatedAt: serverTimestamp()
+          });
+        });
+
+        dom.roomRemoveBotBtn.addEventListener('click', async () => {
+          const data = onlineState.roomData;
+          if (!data || !isOnlineHost(data) || !onlineState.roomCode) return;
+          const players = [...(data.players || [])];
+          let lastBotIdx = -1;
+          for (let i = players.length - 1; i >= 0; i--) {
+            if (players[i].isAI) {
+              lastBotIdx = i;
+              break;
+            }
+          }
+          if (lastBotIdx === -1) return;
+          players.splice(lastBotIdx, 1);
+
+          await updateDoc(getRoomDocRef(onlineState.roomCode), {
+            players,
+            updatedAt: serverTimestamp()
+          });
+        });
+
+        dom.toggleReadyBtn.addEventListener('click', async () => {
+          const data = onlineState.roomData;
+          if (!data || !currentUser || !onlineState.roomCode) return;
+          const players = (data.players || []).map((p) =>
+            p.uid === currentUser.uid ? { ...p, ready: !p.ready } : p
+          );
+          await updateDoc(getRoomDocRef(onlineState.roomCode), {
+            players,
+            updatedAt: serverTimestamp()
+          });
+        });
+
+        dom.startOnlineMatchBtn.addEventListener('click', () => {
+          sound.ensureContext();
+          hostStartOnlineRound(true);
+        });
+
+        // Lokale Lobby Aktionen
+        dom.removePlayerBtn.addEventListener('click', () => {
+          if (lobbyConfig.playerCount > 2) {
+            lobbyConfig.playerCount -= 1;
+            renderPlayerInputs();
+          }
+        });
+
+        dom.addPlayerBtn.addEventListener('click', () => {
+          if (lobbyConfig.playerCount < 8) {
+            const idx = lobbyConfig.playerCount;
+            if (!lobbyConfig.playerNames[idx]) {
+              lobbyConfig.playerNames[idx] = DEFAULT_NAMES[idx] || `Spieler ${idx + 1}`;
+            }
+            lobbyConfig.playerCount += 1;
+            renderPlayerInputs();
+          }
+        });
+
+        document.querySelectorAll('.ai-diff-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            lobbyConfig.aiDifficulty = btn.dataset.diff;
+            document.querySelectorAll('.ai-diff-btn').forEach((b) => {
+              const active = b.dataset.diff === lobbyConfig.aiDifficulty;
+              b.className = active
+                ? 'ai-diff-btn py-2 px-2 rounded-xl text-xs font-semibold border bg-amber-400/20 border-amber-300 text-amber-200 cursor-pointer'
+                : 'ai-diff-btn py-2 px-2 rounded-xl text-xs font-semibold border glass-soft border-white/15 hover:border-cyan-300/40 cursor-pointer';
+            });
+          });
+        });
+
+        document.querySelectorAll('.ai-count-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            lobbyConfig.aiCount = Number(btn.dataset.aicount);
+            document.querySelectorAll('.ai-count-btn').forEach((b) => {
+              const active = Number(b.dataset.aicount) === lobbyConfig.aiCount;
+              b.className = active
+                ? 'ai-count-btn flex-1 py-2 rounded-xl text-sm font-semibold border bg-amber-400/20 border-amber-300 text-amber-200 cursor-pointer'
+                : 'ai-count-btn flex-1 py-2 rounded-xl text-sm font-semibold border glass-soft border-white/15 cursor-pointer';
+            });
+          });
+        });
+
+        document.querySelectorAll('.start-hearts-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            lobbyConfig.startHearts = Number(btn.dataset.hearts);
+            document.querySelectorAll('.start-hearts-btn').forEach((b) => {
+              const active = Number(b.dataset.hearts) === lobbyConfig.startHearts;
+              b.className = active
+                ? 'start-hearts-btn px-3 py-1.5 rounded-xl text-sm font-bold border bg-rose-500/25 border-rose-400 text-rose-200 cursor-pointer'
+                : 'start-hearts-btn px-3 py-1.5 rounded-xl text-sm font-bold border glass-soft border-white/15 cursor-pointer';
+            });
+          });
+        });
+
+        dom.startLocalGameBtn.addEventListener('click', () => {
+          sound.ensureContext();
+          startLocalMatch();
+        });
+
+        // Gemeinsames Antwort-Formular (Online & Lokal)
+        dom.answerForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+
+          // Fall A: Online-Partie
+          if (onlineState.roomCode && onlineState.roomData) {
+            const data = onlineState.roomData;
+            if (data.status !== 'playing' || !currentUser) return;
+            const activePlayer = (data.players || [])[data.currentPlayerIndex];
+            if (!activePlayer || activePlayer.isAI || activePlayer.uid !== currentUser.uid || activePlayer.eliminated) {
+              return;
+            }
+
+            const usedSet = new Set((data.usedWords || []).map((w) => w.key));
+            const result = evaluateAnswer(dom.answerInput.value, data.category, usedSet);
+            if (!result.valid) {
+              sound.playReject();
+              setFeedback(result.reason, 'error', null);
+              dom.answerInput.select();
+              return;
+            }
+
+            dom.answerInput.value = '';
+            dom.answerInput.disabled = true;
+            dom.submitAnswerBtn.disabled = true;
+            await submitOnlineAnswer(result, currentUser.uid);
+            return;
+          }
+
+          // Fall B: Lokale Partie
+          if (!localState.active) return;
+          const player = localState.players[localState.currentPlayerIndex];
+          if (!player || player.isAI || player.eliminated) return;
+
+          const result = evaluateAnswer(dom.answerInput.value, localState.currentCategory, localState.usedNormalizedWords);
+          if (!result.valid) {
+            sound.playReject();
+            setFeedback(result.reason, 'error', null);
+            dom.answerInput.select();
+            return;
+          }
+
+          dom.answerInput.value = '';
+          processLocalValidAnswer(player, result);
+        });
+
+        dom.nextRoundBtn.addEventListener('click', () => {
+          if (onlineState.roomCode && onlineState.roomData) {
+            hostStartOnlineRound(false);
+          } else {
+            startLocalRound(false);
+          }
+        });
+
+        dom.playAgainBtn.addEventListener('click', () => {
+          if (onlineState.roomCode && onlineState.roomData) {
+            hostReturnOnlineToWaiting();
+          } else {
+            startLocalMatch();
+          }
+        });
+
+        dom.backLobbyBtn.addEventListener('click', () => {
+          if (onlineState.roomCode) {
+            leaveOnlineRoom();
+          } else {
+            stopLocalLoops();
+            showScreen('lobby');
+          }
+        });
+      }
+
+      // Initialisierung beim Laden
+      createBackgroundBubbles();
+      renderAvatarPicker();
+      renderPlayerInputs();
+      bindEvents();
+      setMode('online');
+      showScreen('lobby');
+
+      // Falls ein Einladungslink (?raum=KUGEL-1234) geöffnet wurde, Code direkt eintragen
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const invitedCode = params.get('raum');
+        if (invitedCode) {
+          dom.joinCodeInput.value = normalizeRoomCodeInput(invitedCode);
+        }
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>
