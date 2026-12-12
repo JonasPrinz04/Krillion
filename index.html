@@ -29,7 +29,6 @@
       font-family: 'Fredoka', 'Inter', sans-serif;
     }
 
-    /* Unterwasser-Blasen Animation im Hintergrund */
     @keyframes floatBubble {
       0% {
         transform: translateY(105vh) scale(0.6);
@@ -58,7 +57,7 @@
       animation: floatBubble linear infinite;
     }
 
-    /* Kugelfisch-Animationen */
+  
     @keyframes pufferIdle {
       0%, 100% {
         transform: scale(var(--puffer-scale, 1)) translateY(0px) rotate(-2deg);
@@ -103,7 +102,7 @@
       animation: popBurst 0.48s ease-out forwards;
     }
 
-    /* Konfetti / Partikel */
+
     @keyframes particleFly {
       0% {
         transform: translate(0, 0) scale(1) rotate(0deg);
@@ -122,7 +121,7 @@
       animation: particleFly 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    /* Glas-Karten */
+ 
     .glass-card {
       background: rgba(8, 51, 68, 0.74);
       backdrop-filter: blur(14px);
@@ -138,13 +137,13 @@
   </style>
 </head>
 <body class="selection:bg-amber-400 selection:text-slate-950">
-  <!-- Dekorative Unterwasser-Blasen -->
+
   <div id="bubbles-container" aria-hidden="true"></div>
-  <!-- Partikel-Layer für Pop / Konfetti / Extra-Herz -->
+ 
   <div id="particles-container" aria-hidden="true"></div>
 
   <div class="relative z-10 min-h-screen flex flex-col max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
-    <!-- Kopfzeile -->
+ 
     <header class="flex flex-wrap items-center justify-between gap-3 mb-5">
       <button
         id="home-btn"
@@ -188,7 +187,7 @@
       </div>
     </header>
 
-    <!-- Regel-Modal / Infobox -->
+
     <div id="rules-modal" class="hidden mb-5 glass-card rounded-2xl p-4 sm:p-5 border border-amber-300/30">
       <div class="flex items-start justify-between gap-4">
         <div>
@@ -205,9 +204,6 @@
       </div>
     </div>
 
-    <!-- =================================================================== -->
-    <!-- ANSICHT 1: HAUPTMENÜ / LOBBY-AUSWAHL                                -->
-    <!-- =================================================================== -->
     <main id="lobby-screen" class="flex-1 flex flex-col justify-center">
       <div class="glass-card rounded-3xl p-5 sm:p-8 space-y-6">
         <div class="text-center max-w-2xl mx-auto space-y-2">
@@ -222,7 +218,7 @@
           </p>
         </div>
 
-        <!-- Hauptmodus-Tabs -->
+  
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl mx-auto w-full">
           <button
             id="mode-online-btn"
@@ -261,9 +257,9 @@
           </button>
         </div>
 
-        <!-- BEREICH A: ONLINE MULTIPLAYER SETUP -->
+     
         <div id="online-setup" class="space-y-5 max-w-2xl mx-auto w-full">
-          <!-- Spielername & Avatar -->
+       
           <div class="glass-soft rounded-2xl p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label for="online-name-input" class="text-xs font-semibold uppercase tracking-wider text-cyan-200/85">
@@ -283,9 +279,9 @@
             </div>
           </div>
 
-          <!-- Raum erstellen vs. Raum beitreten -->
+       
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <!-- Raum erstellen -->
+ 
             <div class="glass-soft rounded-2xl p-4 flex flex-col justify-between gap-3 border border-amber-300/25">
               <div class="space-y-1">
                 <div class="font-display text-lg font-bold text-amber-300 flex items-center gap-2">
@@ -304,7 +300,6 @@
               </button>
             </div>
 
-            <!-- Raum beitreten -->
             <div class="glass-soft rounded-2xl p-4 flex flex-col justify-between gap-3 border border-cyan-300/25">
               <div class="space-y-1">
                 <div class="font-display text-lg font-bold text-cyan-200 flex items-center gap-2">
@@ -336,7 +331,7 @@
           <div id="online-lobby-error" class="hidden px-4 py-2.5 rounded-xl bg-rose-950/70 border border-rose-400/40 text-rose-200 text-xs font-medium text-center"></div>
         </div>
 
-        <!-- BEREICH B: LOKAL PASS-THE-DEVICE SETUP -->
+ 
         <div id="pass-setup" class="hidden space-y-4 max-w-2xl mx-auto w-full">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label class="text-sm font-semibold text-cyan-100">Spieleranzahl & Namen</label>
@@ -349,7 +344,7 @@
           <div id="player-inputs-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
         </div>
 
-        <!-- BEREICH C: LOKAL SOLO GEGEN KI SETUP -->
+
         <div id="solo-setup" class="hidden space-y-4 max-w-2xl mx-auto w-full">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -382,7 +377,7 @@
           </div>
         </div>
 
-        <!-- Start-Optionen nur für lokale Modi -->
+  
         <div id="local-footer-controls" class="hidden space-y-4 max-w-2xl mx-auto w-full">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="glass-soft rounded-2xl p-3.5 flex items-center justify-between">
@@ -420,12 +415,10 @@
       </div>
     </main>
 
-    <!-- =================================================================== -->
-    <!-- ANSICHT 1B: ONLINE WARTERAUM / LOBBY                                -->
-    <!-- =================================================================== -->
+
     <main id="online-room-screen" class="hidden flex-1 flex flex-col justify-center">
       <div class="glass-card rounded-3xl p-5 sm:p-8 space-y-6 max-w-3xl mx-auto w-full">
-        <!-- Raumcode-Banner -->
+
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
           <div>
             <div class="text-xs font-semibold uppercase tracking-wider text-cyan-200/75">Online-Raumcode</div>
@@ -460,9 +453,8 @@
           </div>
         </div>
 
-        <!-- Spielerliste + Host-Einstellungen -->
         <div class="grid grid-cols-1 md:grid-cols-5 gap-5">
-          <!-- Spielerliste (3 Spalten) -->
+         
           <div class="md:col-span-3 space-y-3">
             <div class="flex items-center justify-between">
               <h2 class="font-display text-lg font-bold text-white">
@@ -473,12 +465,12 @@
             <div id="room-players-list" class="space-y-2"></div>
           </div>
 
-          <!-- Raum-Einstellungen (2 Spalten) -->
+    
           <div class="md:col-span-2 space-y-3">
             <h2 class="font-display text-lg font-bold text-white">Spieleinstellungen</h2>
 
             <div class="glass-soft rounded-2xl p-4 space-y-4">
-              <!-- Start-Herzen -->
+    
               <div>
                 <div class="flex justify-between text-xs font-semibold text-cyan-200/80 mb-1.5">
                   <span>Start-Herzen</span>
@@ -491,7 +483,7 @@
                 </div>
               </div>
 
-              <!-- Runden-Tempo -->
+      
               <div>
                 <div class="flex justify-between text-xs font-semibold text-cyan-200/80 mb-1.5">
                   <span>Zündschnur-Tempo</span>
@@ -504,7 +496,6 @@
                 </div>
               </div>
 
-              <!-- KI-Bots auffüllen -->
               <div>
                 <div class="flex items-center justify-between text-xs font-semibold text-cyan-200/80 mb-1.5">
                   <span>KI-Bots im Raum</span>
@@ -520,7 +511,6 @@
           </div>
         </div>
 
-        <!-- Footer-Aktionen im Warteraum -->
         <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-white/10">
           <button
             id="toggle-ready-btn"
@@ -544,21 +534,19 @@
       </div>
     </main>
 
-    <!-- =================================================================== -->
-    <!-- ANSICHT 2: SPIELBILD (ONLINE & LOKAL)                               -->
-    <!-- =================================================================== -->
+
     <main id="game-screen" class="hidden flex-1 flex flex-col gap-4">
-      <!-- Spieler-Leiste -->
+
       <section id="players-strip" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></section>
 
-      <!-- Zuschauer-Hinweis (falls eliminiert) -->
+   
       <div id="spectator-banner" class="hidden px-4 py-2.5 rounded-2xl bg-slate-950/75 border border-cyan-300/30 text-center text-xs sm:text-sm text-cyan-100">
         👀 <strong>Zuschauer-Modus:</strong> Du hast keine Herzen mehr, kannst aber live mitfiebern, bis der Sieger feststeht!
       </div>
 
-      <!-- Haupt-Arena -->
+
       <section class="glass-card rounded-3xl p-4 sm:p-6 flex-1 flex flex-col justify-between gap-5">
-        <!-- Kategorie-Header -->
+    
         <div class="text-center space-y-2">
           <div class="inline-flex flex-wrap items-center justify-center gap-2">
             <span id="round-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-cyan-400/15 text-cyan-200 border border-cyan-300/25">
@@ -3121,9 +3109,7 @@
         }, delay);
       }
 
-      // =========================================================================
-      // 12. EVENT-LISTENER BINDEN & STARTEN
-      // =========================================================================
+ 
       function bindEvents() {
         dom.rulesToggleBtn.addEventListener('click', () => {
           dom.rulesModal.classList.toggle('hidden');
@@ -3156,7 +3142,7 @@
         dom.modePassBtn.addEventListener('click', () => setMode('pass'));
         dom.modeSoloBtn.addEventListener('click', () => setMode('solo'));
 
-        // Online-Lobby Aktionen
+ 
         dom.createRoomBtn.addEventListener('click', () => {
           sound.ensureContext();
           createOnlineRoom();
@@ -3184,7 +3170,7 @@
           leaveOnlineRoom();
         });
 
-        // Host-Einstellungen im Online-Warteraum
+     
         document.querySelectorAll('.room-hearts-btn').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const data = onlineState.roomData;
@@ -3275,7 +3261,6 @@
           hostStartOnlineRound(true);
         });
 
-        // Lokale Lobby Aktionen
         dom.removePlayerBtn.addEventListener('click', () => {
           if (lobbyConfig.playerCount > 2) {
             lobbyConfig.playerCount -= 1;
@@ -3335,11 +3320,11 @@
           startLocalMatch();
         });
 
-        // Gemeinsames Antwort-Formular (Online & Lokal)
+       
         dom.answerForm.addEventListener('submit', async (e) => {
           e.preventDefault();
 
-          // Fall A: Online-Partie
+    
           if (onlineState.roomCode && onlineState.roomData) {
             const data = onlineState.roomData;
             if (data.status !== 'playing' || !currentUser) return;
@@ -3364,7 +3349,6 @@
             return;
           }
 
-          // Fall B: Lokale Partie
           if (!localState.active) return;
           const player = localState.players[localState.currentPlayerIndex];
           if (!player || player.isAI || player.eliminated) return;
@@ -3407,7 +3391,7 @@
         });
       }
 
-      // Initialisierung beim Laden
+
       createBackgroundBubbles();
       renderAvatarPicker();
       renderPlayerInputs();
@@ -3415,7 +3399,7 @@
       setMode('online');
       showScreen('lobby');
 
-      // Falls ein Einladungslink (?raum=KUGEL-1234) geöffnet wurde, Code direkt eintragen
+   
       try {
         const params = new URLSearchParams(window.location.search);
         const invitedCode = params.get('raum');
